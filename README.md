@@ -1,6 +1,6 @@
 # Website Isyarat Gold (berbayar) + Panel Admin EA
 
-Untuk EA **WallStreet Super Scalp v1.6** (MT5, Vantage).
+Untuk EA **WallStreet Super Scalp v1.6** (MT5). EA berjalan pada akaun Vantage pemilik; pelanggan boleh guna broker IB (lalai XM).
 
 | Alamat | Untuk |
 |---|---|
@@ -17,7 +17,8 @@ MT5 + EA v1.6 ──(setiap 3 s: harga, status, isyarat + pelan SL/TP)──▶ 
   Website jejak setiap isyarat guna harga sebenar dari EA: running pip, peak, TP1 → trailing, TP2, SL, tutup ikut masa (2 jam).
 - **Statistik automatik**: pip hari ini, win rate, BE/Trail/TP2, SL, carta 7 hari — dikira daripada isyarat sebenar.
 - **Langganan bulanan**: harga ditetapkan di `/admin → Tetapan`. Pelanggan bawah IB dapat diskaun (lalai 60%).
-- **IB**: pelanggan buka akaun Vantage melalui link IB, masukkan no. MT5 → kau semak dalam Vantage IB portal → tekan *Sahkan IB*.
+- **IB (lalai: XM, Partner Code GFKBM)**: pelanggan buka akaun melalui link IB → verify MyKad + deposit → hantar no. MT5 →
+  kau semak dalam portal partner XM → tekan *Sahkan IB*. Broker, link & Partner Code boleh ditukar di *Tetapan*.
 - **Bayaran manual**: pelanggan bayar (bank/DuitNow) + muat naik resit → kau tekan *Lulus* → akses 30 hari × bulan.
 - **Notifikasi push** ke phone (Android & iPhone selepas *Add to Home Screen*): isyarat baru, TP1, TP2, SL.
 - Anti-kongsi: maksimum 2 peranti setiap akaun, watermark nama + telefon pada kad isyarat.
@@ -31,7 +32,7 @@ MT5 + EA v1.6 ──(setiap 3 s: harga, status, isyarat + pelan SL/TP)──▶ 
    - `PANEL_PASSWORD` – kata laluan `/admin`
    - `EA_KEY` – kunci rahsia panjang (sama dalam input EA `WebKey`)
 3. Deploy semula. Alamat: `https://forex-panel.<nama>.workers.dev` (boleh sambung domain sendiri di *Settings → Domains*)
-4. Buka `/admin` → **Tetapan**: nama jenama, harga, diskaun IB, link IB Vantage, maklumat bank/DuitNow, nombor WhatsApp.
+4. Buka `/admin` → **Tetapan**: nama jenama, harga, diskaun IB, broker/link/Partner Code IB, maklumat bank/DuitNow, nombor WhatsApp.
 
 ### 2. MT5
 1. **Tools → Options → Expert Advisors** → *Allow WebRequest* → tambah alamat website

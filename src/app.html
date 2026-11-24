@@ -203,7 +203,7 @@ async function loadPublic(){
   const s = pub.settings;
   $("pubPrice").innerHTML = `<div class="lbl">Sebulan</div><div class="price"><b>${money(s.price)}</b><span class="mute">/ bulan</span></div>
     <div style="margin-top:10px" class="row"><span class="chip g">BAWAH IB -${s.ibDiscount}%</span><b class="g">${money(s.priceIb)}</b><span class="mute">/ bulan</span></div>
-    <p class="mute" style="margin-top:10px;font-size:14px">Buka akaun Vantage melalui link IB kami untuk dapat harga diskaun.</p>`;
+    <p class="mute" style="margin-top:10px;font-size:14px">Buka akaun ${esc(s.ibBroker)} melalui link kami${s.ibCode ? " (Partner Code <b>" + esc(s.ibCode) + "</b>)" : ""} untuk dapat harga diskaun.</p>`;
 }
 
 function statsHtml(st){
@@ -339,12 +339,17 @@ function renderSub(){
   const price = ib ? s.priceIb : s.price;
   const pend = me.payments.find((p) => p.status === "pending");
   const ibBox = ib ? `<span class="chip g">IB DISAHKAN · DISKAUN ${s.ibDiscount}%</span>` :
-    `<p class="mute" style="font-size:14px">Buka akaun Vantage melalui link IB kami dan dapat <b class="g">diskaun ${s.ibDiscount}%</b> (${money(s.priceIb)} sebulan).</p>
-     ${s.ibLink ? `<a class="btn b-green" style="margin-top:10px" href="${esc(s.ibLink)}" target="_blank" rel="noopener">1. Buka akaun Vantage (link IB)</a>` : ""}
-     <label>2. No. akaun MT5 Vantage kau</label><input id="mt5" inputmode="numeric" value="${esc(u.mt5 || "")}">
+    `<p class="mute" style="font-size:14px">Buka akaun <b>${esc(s.ibBroker)}</b> bawah kami dan dapat <b class="g">diskaun ${s.ibDiscount}%</b> (${money(s.priceIb)} sebulan).</p>
+     <div style="margin-top:12px"><b>1. Buka akaun ${esc(s.ibBroker)} melalui link ini</b></div>
+     ${s.ibLink ? `<a class="btn b-green" style="margin-top:8px" href="${esc(s.ibLink)}" target="_blank" rel="noopener">Buka akaun ${esc(s.ibBroker)} ↗</a>` : ""}
+     ${s.ibCode ? `<div class="row between pre" style="margin-top:8px"><span>Partner Code: <b>${esc(s.ibCode)}</b></span><button class="chip" id="codeBtn">SALIN</button></div>` : ""}
+     <div style="margin-top:14px"><b>2. Verify MyKad + deposit</b></div>
+     <p class="mute" style="font-size:13px">Lengkapkan pengesahan identiti dan buat deposit dalam akaun ${esc(s.ibBroker)} tersebut.</p>
+     <div style="margin-top:14px"><b>3. Hantar no. akaun MT5 ${esc(s.ibBroker)} kau</b></div>
+     <input id="mt5" inputmode="numeric" style="margin-top:8px" placeholder="cth. 12345678" value="${esc(u.mt5 || "")}">
      ${u.ibStatus === "pending" ? `<p class="chip y" style="margin-top:10px">MENUNGGU PENGESAHAN ADMIN</p>` : ""}
      ${u.ibStatus === "rejected" ? `<p class="r" style="font-size:14px;margin-top:8px">Ditolak: ${esc(u.ibNote || "akaun tidak dijumpai bawah IB")}</p>` : ""}
-     <button id="ibBtn" class="btn b-ghost" style="margin-top:10px">${u.ibStatus === "pending" ? "Hantar semula" : "Mohon diskaun IB"}</button>`;
+     <button id="ibBtn" class="btn b-ghost" style="margin-top:10px">${u.ibStatus === "pending" ? "Hantar semula" : "Done - mohon diskaun IB"}</button>`;
   $("subBox").innerHTML = `<div class="stack">
     <div class="card"><div class="lbl">Status</div>
       ${u.active ? `<div class="v g" style="font-size:22px;font-weight:800">AKTIF</div><div class="mute">sehingga ${dt(u.planUntil)}</div>`
@@ -362,6 +367,8 @@ function renderSub(){
       <div class="mute" style="font-size:12px">${dt(p.ts)}${p.note ? " · " + esc(p.note) : ""}</div></div>
       <span class="chip ${p.status === "approved" ? "g" : p.status === "rejected" ? "r" : "y"}">${{approved:"LULUS",rejected:"DITOLAK",pending:"DISEMAK"}[p.status]}</span></li>`).join("")}</ul></div>` : ""}
   </div>`;
+  const cb = $("codeBtn");
+  if (cb) cb.onclick = () => navigator.clipboard && navigator.clipboard.writeText(s.ibCode).then(() => toast("Partner Code disalin"));
   const ibBtn = $("ibBtn");
   if (ibBtn) ibBtn.onclick = async () => { try { await post("/api/u/ib", {mt5: $("mt5").value}); toast("Permohonan IB dihantar"); refresh(); } catch (e) { toast(e.message, 4000); } };
   const payBtn = $("payBtn");

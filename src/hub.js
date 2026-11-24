@@ -14,7 +14,9 @@ export const DEFAULT_SETTINGS = {
   currency: "RM",
   price: 100,              // harga sebulan
   ibDiscount: 60,          // % diskaun untuk pelanggan bawah IB
-  ibLink: "",              // link daftar Vantage bawah IB
+  ibBroker: "XM",          // broker untuk akaun bawah IB
+  ibLink: "https://affs.click/dpLnA",   // link daftar bawah IB
+  ibCode: "GFKBM",         // Partner Code
   bank: "",                // maklumat bayaran (bank / DuitNow)
   contact: "",             // WhatsApp / Telegram admin
 };
@@ -261,7 +263,7 @@ export class Hub extends DurableObject {
   publicSettings() {
     const s = this.settings();
     return { brand: s.brand, currency: s.currency, price: this.priceFor(false), priceIb: this.priceFor(true),
-             ibDiscount: s.ibDiscount, ibLink: s.ibLink, bank: s.bank, contact: s.contact };
+             ibDiscount: s.ibDiscount, ibLink: s.ibLink, ibBroker: s.ibBroker, ibCode: s.ibCode, bank: s.bank, contact: s.contact };
   }
 
   // ------------------------------------------------------------ pelanggan
@@ -344,7 +346,7 @@ export class Hub extends DurableObject {
     const u = await this.userFromToken(token);
     if (!u) return { status: 401 };
     mt5 = String(mt5 || "").replace(/\D/g, "").slice(0, 15);
-    if (mt5.length < 5) return { error: "Masukkan no. akaun MT5 Vantage yang sah" };
+    if (mt5.length < 5) return { error: `Masukkan no. akaun MT5 ${this.settings().ibBroker} yang sah` };
     if (u.ib_status === "verified") return { error: "IB sudah disahkan" };
     this.sql.exec("UPDATE users SET mt5 = ?, ib_status = 'pending', ib_note = NULL WHERE id = ?", mt5, u.id);
     return { ok: true };
@@ -484,7 +486,7 @@ export class Hub extends DurableObject {
 
   saveSettings(s) {
     const cur = this.settings(), out = { ...cur };
-    for (const k of ["brand", "currency", "ibLink", "bank", "contact"]) if (k in s) out[k] = String(s[k] || "").slice(0, 1000);
+    for (const k of ["brand", "currency", "ibBroker", "ibLink", "ibCode", "bank", "contact"]) if (k in s) out[k] = String(s[k] || "").slice(0, 1000);
     if ("price" in s && Number(s.price) >= 0) out.price = Number(s.price);
     if ("ibDiscount" in s && Number(s.ibDiscount) >= 0 && Number(s.ibDiscount) <= 100) out.ibDiscount = Number(s.ibDiscount);
     if (out.ibLink && !/^https:\/\//.test(out.ibLink)) return { error: "Link IB mesti bermula dengan https://" };
