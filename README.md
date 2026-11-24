@@ -16,7 +16,10 @@ MT5 + EA v1.6 ──(setiap 3 s: harga, status, isyarat + pelan SL/TP)──▶ 
 - **Isyarat pelanggan ikut EA**: Entry, SL (SL basket EA), TP1 = +20 pip (trailing rapat bermula), TP2 = 2×ATR M5.
   Website jejak setiap isyarat guna harga sebenar dari EA: running pip, peak, TP1 → trailing, TP2, SL, tutup ikut masa (2 jam).
 - **Statistik automatik**: pip hari ini, win rate, BE/Trail/TP2, SL, carta 7 hari — dikira daripada isyarat sebenar.
-- **Langganan bulanan**: harga ditetapkan di `/admin → Tetapan`. Pelanggan bawah IB dapat diskaun (lalai 60%).
+- **Dua produk**: **Scalper** (isyarat EA, automatik) dan **Swing** (dimasukkan admin di `/admin → Isyarat`).
+  Pelan: Scalper / Swing / Scalper + Swing — harga di `/admin → Tetapan`, diskaun IB (lalai 60%) untuk semua pelan.
+- **Tutup awal**: `/admin → Isyarat → Tutup sekarang` (ambil untung / cut loss) — pelanggan terus dapat notifikasi.
+- **Bunyi dalam app**: isyarat baru, TP1/ambil untung, TP2, cut loss (`src/snd/`). Reka bentuk minimal, font Inter (SIL OFL).
 - **IB (lalai: XM, Partner Code GFKBM)**: pelanggan buka akaun melalui link IB → verify MyKad + deposit → hantar no. MT5 →
   kau semak dalam portal partner XM → tekan *Sahkan IB*. Broker, link & Partner Code boleh ditukar di *Tetapan*.
 - **Bayaran manual**: pelanggan bayar (bank/DuitNow) + muat naik resit → kau tekan *Lulus* → akses 30 hari × bulan.

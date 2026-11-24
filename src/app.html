@@ -3,155 +3,207 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#070b16">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="icon" href="/icon.png">
-<title>Isyarat Gold</title>
+<title>WallStreet AI</title>
 <style>
-:root{
-  --bg:#070b16;--card:#0c1322;--card2:#111a2d;--line:#1c2742;--text:#e9eef8;--mute:#8592ad;
-  --green:#4ade80;--green-bg:rgba(74,222,128,.10);--red:#f87171;--red-bg:rgba(248,113,113,.10);
-  --cyan:#7dd3fc;--purple:#8b5cf6;--purple2:#a78bfa;--gold:#fcd34d;
-}
+@font-face{font-family:Inter;font-weight:300;font-display:swap;src:url(/font/inter-300.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(/font/inter-400.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(/font/inter-500.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(/font/inter-600.woff2) format("woff2")}
+:root{--ink:#171A20;--ink2:#393C41;--mute:#5C5E62;--line:#E2E3E3;--soft:#F4F4F4;--blue:#3E6AE1;--blue2:#3457B1;--green:#0F8A4F;--red:#D62B2B;--gold:#B8923E}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
-body{padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 92px);max-width:560px;margin:0 auto}
+html,body{background:#fff;color:var(--ink);font:15px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 .hidden{display:none!important}
 .num{font-variant-numeric:tabular-nums}
 .mute{color:var(--mute)}.g{color:var(--green)}.r{color:var(--red)}
-.row{display:flex;align-items:center;gap:8px}.between{justify-content:space-between}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
-.stack>*+*{margin-top:12px}
-.lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:600}
-h1{font-size:26px;line-height:1.2;font-weight:800}
-h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:700;margin:22px 0 10px}
-button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+a{color:inherit}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 button:disabled{opacity:.5}
-.btn{display:block;width:100%;padding:14px;border-radius:14px;font-weight:700;text-align:center;text-decoration:none}
-.b-main{background:linear-gradient(135deg,var(--purple),#6366f1);color:#fff}
-.b-ghost{background:var(--card2);border:1px solid var(--line);color:var(--text)}
-.b-green{background:var(--green);color:#052e12}
-input,select,textarea{font:inherit;color:var(--text);background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:13px;width:100%}
-label{display:block;font-size:13px;color:var(--mute);margin:10px 0 6px}
-.err{color:var(--red);font-size:14px;min-height:18px;margin-top:8px}
+.btn{display:flex;align-items:center;justify-content:center;height:40px;width:100%;border-radius:4px;font-size:14px;font-weight:500;text-decoration:none;transition:background .2s}
+.b1{background:var(--blue);color:#fff}.b1:active{background:var(--blue2)}
+.b2{background:rgba(244,244,244,.86);color:var(--ink2);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.b3{background:var(--soft);color:var(--ink2)}
+.bwa{background:#25D366;color:#fff}
+input,select{font:inherit;font-size:15px;color:var(--ink);background:var(--soft);border:1px solid transparent;border-radius:4px;padding:11px 12px;width:100%;outline:0}
+input:focus,select:focus{border-color:var(--ink2);background:#fff}
+label{display:block;font-size:13px;color:var(--ink2);margin:14px 0 6px}
+.err{color:var(--red);font-size:13px;min-height:18px;margin-top:8px}
+.lbl{font-size:12px;color:var(--mute)}
+.logo{font-weight:600;letter-spacing:.42em;font-size:12px;text-transform:uppercase;white-space:nowrap}
 
-/* header */
-.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
-.brand{background:linear-gradient(135deg,var(--purple),#6366f1);color:#fff;font-weight:800;font-size:13px;letter-spacing:.08em;padding:8px 14px;border-radius:999px;text-transform:uppercase}
-.live{font-size:13px;font-weight:600;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card)}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:6px}
-.dot.on{background:var(--green);box-shadow:0 0 0 4px rgba(74,222,128,.15)}
+/* ---------- landing ---------- */
+#pub{height:100vh;height:100dvh;overflow-y:auto;scroll-snap-type:y mandatory}
+.nav{position:fixed;top:0;left:0;right:0;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 max(20px,env(safe-area-inset-left));padding-top:env(safe-area-inset-top);z-index:10;transition:color .3s,background .3s}
+.nav.onDark{color:#fff}
+.nav.solid{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--ink)}
+.navc{display:none;gap:2px;font-size:14px;font-weight:500}
+.navc a{padding:6px 14px;border-radius:4px;text-decoration:none}
+.navc a:hover{background:rgba(127,127,127,.15)}
+.pill{font-size:14px;font-weight:500;padding:6px 14px;border-radius:4px;background:rgba(127,127,127,.16)}
+@media(min-width:900px){.navc{display:flex}}
+.sec{position:relative;height:100vh;height:100dvh;scroll-snap-align:start;overflow:hidden}
+.sec svg.art{position:absolute;inset:0;width:100%;height:100%}
+.htxt{position:absolute;left:0;right:0;top:calc(15% + env(safe-area-inset-top));text-align:center;padding:0 20px}
+.htxt h1{font-size:40px;font-weight:500;letter-spacing:-.005em}
+.htxt p{font-size:14px;margin-top:6px;color:var(--ink2)}
+.htxt p a{text-underline-offset:3px}
+.dark .htxt h1,.dark .htxt p,.dark .kpis{color:#fff}
+.kpis{position:absolute;left:0;right:0;bottom:calc(9% + 124px);display:flex;justify-content:center;gap:32px;text-align:center}
+.kpis b{display:block;font-size:24px;font-weight:500}
+.kpis small{font-size:12px;opacity:.8}
+.hbtn{position:absolute;left:0;right:0;bottom:calc(9% + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 24px}
+.hbtn .btn{max-width:264px}
+@media(min-width:700px){.hbtn{flex-direction:row;justify-content:center;gap:24px}.kpis{bottom:calc(13% + 70px);gap:70px}.kpis b{font-size:30px}.htxt h1{font-size:48px}}
+.chev{position:absolute;bottom:calc(2% + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);opacity:.55;animation:bob 2s infinite}
+@keyframes bob{50%{transform:translate(-50%,5px)}}
+.page{min-height:100vh;min-height:100dvh;scroll-snap-align:start;padding:96px 20px 48px;max-width:560px;margin:0 auto}
+.page h2{font-size:32px;font-weight:500;letter-spacing:-.005em}
+.foot{scroll-snap-align:end;text-align:center;font-size:12px;color:var(--mute);padding:28px 20px calc(28px + env(safe-area-inset-bottom));line-height:1.6;border-top:1px solid var(--line)}
 
-/* signal card */
-.sig{position:relative;overflow:hidden;border-radius:22px;padding:18px;background:linear-gradient(180deg,#0d1528,#0a1120);border:1px solid var(--line)}
-.sig.buy{border-color:rgba(74,222,128,.35)}.sig.sell{border-color:rgba(248,113,113,.35)}
-.wm{position:absolute;inset:-40%;pointer-events:none;transform:rotate(-24deg);opacity:.06;font-size:13px;font-weight:700;line-height:44px;white-space:nowrap;overflow:hidden;color:#fff;user-select:none}
-.sym{font-size:28px;font-weight:800;letter-spacing:.01em}
-.side{font-weight:800;font-size:16px;padding:9px 18px;border-radius:12px;letter-spacing:.06em}
-.side.buy{color:var(--green);background:var(--green-bg);border:1px solid rgba(74,222,128,.5)}
-.side.sell{color:var(--red);background:var(--red-bg);border:1px solid rgba(248,113,113,.5)}
-.chip{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;padding:6px 10px;border-radius:9px;border:1px solid var(--line);color:var(--mute)}
-.chip.g{color:var(--green);border-color:rgba(74,222,128,.45)}.chip.r{color:var(--red);border-color:rgba(248,113,113,.45)}.chip.y{color:var(--gold);border-color:rgba(252,211,77,.45)}
-.runbox{display:flex;align-items:center;gap:14px;border:1px solid rgba(74,222,128,.3);background:var(--green-bg);border-radius:14px;padding:12px 14px}
-.runbox.neg{border-color:rgba(248,113,113,.3);background:var(--red-bg)}
-.runbox b{font-size:24px}
-.peak{margin-left:auto;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid rgba(74,222,128,.45);color:var(--green)}
-.reason{border-left:3px solid var(--purple);background:rgba(139,92,246,.07);border-radius:0 12px 12px 0;padding:12px 14px}
-.reason .lbl{color:var(--purple2)}
-.reason ul{margin:6px 0 0 18px;color:#c6cfe0;font-size:14px}
-.lvl{border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center;background:rgba(255,255,255,.015)}
-.lvl .v{font-size:21px;font-weight:800;margin-top:2px}
-.lvl.entry .v{font-size:32px;color:var(--cyan)}
-.lvl.hit{border-color:rgba(74,222,128,.6);box-shadow:0 0 18px rgba(74,222,128,.15)}
-.copy{margin-left:6px;font-size:14px;opacity:.7;vertical-align:middle}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.scan{text-align:center;padding:26px 16px}
-.pulse{width:14px;height:14px;border-radius:50%;background:var(--green);margin:0 auto 12px;animation:p 1.6s infinite}
-@keyframes p{0%{box-shadow:0 0 0 0 rgba(74,222,128,.6)}100%{box-shadow:0 0 0 18px rgba(74,222,128,0)}}
+/* ---------- shared blocks ---------- */
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:6px;padding:3px}
+.seg button{padding:8px 0;font-size:14px;font-weight:500;color:var(--mute);border-radius:4px}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.big{font-size:56px;font-weight:300;letter-spacing:-.02em;line-height:1}
+.big span{font-size:22px;font-weight:400;color:var(--mute);letter-spacing:0}
+.kp{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);margin-top:18px}
+.kp div{padding:16px 0;border-bottom:1px solid var(--line)}
+.kp div:nth-child(odd){border-right:1px solid var(--line)}
+.kp div:nth-child(even){padding-left:16px}
+.kp b{display:block;font-size:26px;font-weight:400;margin-top:2px}
+.bars{display:flex;align-items:flex-end;gap:10px;height:120px;margin-top:16px}
+.bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:10px;color:var(--mute)}
+.bar i{display:block;width:100%;border-radius:2px;background:var(--ink);min-height:2px}
+.bar i.n{background:#C7C9CC}
+.days{display:flex;gap:10px;margin-top:8px}.days span{flex:1;text-align:center;font-size:11px;color:var(--mute)}
+.days span.t{color:var(--ink);font-weight:600}
+.list{list-style:none;border-top:1px solid var(--line)}
+.list li{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);font-size:14px}
+.side{font-size:11px;font-weight:600;letter-spacing:.14em}
+.plan{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:6px;padding:16px;margin-top:10px}
+.plan.on{border:2px solid var(--blue);padding:15px}
+.plan .t{display:flex;justify-content:space-between;align-items:baseline}
+.plan b{font-weight:500;font-size:17px}
+.row{display:flex;justify-content:space-between;align-items:baseline;padding:15px 0;border-bottom:1px solid var(--line);font-size:15px}
+.row b{font-weight:500;font-size:17px}
+.row small{color:var(--mute);font-size:12px;margin-left:6px}
+.pre{white-space:pre-wrap;background:var(--soft);border-radius:4px;padding:12px;font-size:15px}
+.note{font-size:12px;color:var(--mute);line-height:1.5;margin-top:14px}
+h3{font-size:13px;font-weight:600;letter-spacing:.04em;margin:28px 0 10px;color:var(--ink)}
 
-/* stats */
-.big{font-size:38px;font-weight:800}
-.st .v{font-size:26px;font-weight:800;margin-top:4px}
-.bars{display:flex;align-items:flex-end;gap:8px;height:120px;margin-top:14px;border-bottom:1px dashed var(--line)}
-.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;font-weight:700}
-.bar i{display:block;width:100%;max-width:34px;border-radius:6px 6px 0 0;background:var(--green);min-height:2px}
-.bar i.n{background:var(--red)}
-.days{display:flex;gap:8px;margin-top:6px}.days span{flex:1;text-align:center;font-size:12px;color:var(--mute)}
-.days span.t{color:var(--gold);font-weight:700}
-.list{list-style:none}
-.list li{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
-.list li:last-child{border:0}
-.tag{font-size:10px;font-weight:800;padding:3px 7px;border-radius:6px;letter-spacing:.05em}
-.tag.buy{background:var(--green-bg);color:var(--green)}.tag.sell{background:var(--red-bg);color:var(--red)}
-
-/* lock */
-.lock{text-align:center;padding:28px 18px}
-.lock .ic{font-size:34px;margin-bottom:8px}
-
-/* tabs */
-.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(7,11,22,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}
+/* ---------- app ---------- */
+#app{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top)) 20px calc(96px + env(safe-area-inset-bottom))}
+.atop{height:56px;display:flex;align-items:center;justify-content:space-between}
+.status{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--mute)}
+.dot{width:7px;height:7px;border-radius:50%;background:#C7C9CC}
+.dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(15,138,79,.15)}
+.sigcard{position:relative;margin-top:22px}
+.wm{position:absolute;right:0;top:64px;font-size:10px;color:#C7C9CC;letter-spacing:.06em}
+.prog{height:3px;background:var(--line);border-radius:2px;margin:20px 0 8px;position:relative}
+.prog i{position:absolute;left:0;top:0;bottom:0;background:var(--ink);border-radius:2px;transition:width .6s}
+.prog em{position:absolute;top:-4px;width:2px;height:11px;background:var(--ink)}
+.prog.neg i{background:var(--red)}
+.vrow{cursor:pointer}
+.vrow:active{background:var(--soft)}
+.scan{text-align:center;padding:64px 0 40px}
+.pulse{width:10px;height:10px;border-radius:50%;background:var(--green);margin:0 auto 16px;animation:p 1.8s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 rgba(15,138,79,.5)}100%{box-shadow:0 0 0 16px rgba(15,138,79,0)}}
+.lock{text-align:center;padding:56px 10px 30px}
+.lock h2{font-size:24px;font-weight:500}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:8px 0 calc(8px + env(safe-area-inset-bottom));z-index:10}
 .tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
-.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mute);padding:6px 0;border-radius:12px}
-.tabs button b{font-size:19px;line-height:1}
-.tabs button.on{color:var(--text);background:var(--card)}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;z-index:20}
-.sheet{background:var(--card);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:20px 16px calc(env(safe-area-inset-bottom) + 18px);width:100%;max-width:560px;max-height:92vh;overflow:auto}
-.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:10px 14px;border-radius:12px;z-index:40;font-size:14px;max-width:calc(100% - 32px)}
-.pre{white-space:pre-wrap;font-size:14px;background:var(--card2);border-radius:12px;padding:12px;border:1px solid var(--line)}
-.price{display:flex;align-items:baseline;gap:8px}.price b{font-size:30px}
-.strike{text-decoration:line-through;color:var(--mute)}
-.disc{font-size:12px;color:var(--mute);margin-top:18px;line-height:1.5}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:500;color:var(--mute);padding:4px 0}
+.tabs button.on{color:var(--ink)}
+.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6}
+
+/* sheet / toast */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;z-index:30}
+.sheet{background:#fff;border-radius:12px 12px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:480px;max-height:92vh;overflow:auto}
+@media(min-width:700px){.modal{align-items:center}.sheet{border-radius:12px}}
+.sheet h2{font-size:24px;font-weight:500}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;border-radius:6px;z-index:40;font-size:14px;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.2)}
 </style>
 </head>
 <body>
 
-<header class="top">
-  <span class="brand" id="brand">…</span>
-  <span class="live"><span id="dot" class="dot"></span><span id="liveTxt">Menyambung</span></span>
-</header>
+<!-- ======================= LANDING ======================= -->
+<div id="pub" class="hidden">
+  <nav class="nav onDark" id="nav">
+    <span class="logo" id="brandL">WallStreet AI</span>
+    <div class="navc"><a href="#s-scalper">Scalper</a><a href="#s-swing">Swing</a><a href="#s-prestasi">Prestasi</a><a href="#s-harga">Harga</a></div>
+    <button class="pill" data-auth="login">Login</button>
+  </nav>
 
-<!-- ============ AWAM ============ -->
-<section id="pub" class="hidden">
-  <div class="stack">
-    <h1>Isyarat GOLD automatik.<br><span style="color:var(--purple2)">Terus ke phone kau.</span></h1>
-    <p class="mute">EA scan XAUUSD 24 jam: H1 bias → M15 trend → M5 pullback → M1 pencetus. Setiap setup dihantar dengan Entry, SL, TP1 &amp; TP2, dan dijejak sampai tutup.</p>
-    <div class="grid2"><button class="btn b-main" data-auth="register">Daftar</button><button class="btn b-ghost" data-auth="login">Login</button></div>
-  </div>
-  <h2>Prestasi sebenar</h2>
-  <div id="pubStats"></div>
-  <h2>Isyarat terkini</h2>
-  <div class="card"><ul id="pubRecent" class="list"></ul></div>
-  <h2>Harga langganan</h2>
-  <div id="pubPrice" class="card"></div>
-  <p class="disc">Dagangan forex/emas berisiko tinggi dan boleh menyebabkan kerugian melebihi modal. Prestasi lalu bukan jaminan keputusan akan datang. Statistik dikira automatik daripada harga sebenar selepas setiap isyarat.</p>
-</section>
+  <section class="sec dark" id="s-scalper" data-dark="1">
+    <svg class="art" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><linearGradient id="dk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0d12"/><stop offset=".55" stop-color="#1a1d24"/><stop offset="1" stop-color="#2b2a26"/></linearGradient>
+      <linearGradient id="au" x1="0" x2="1"><stop offset="0" stop-color="#8a6a2a" stop-opacity="0"/><stop offset=".4" stop-color="#d9b25b"/><stop offset="1" stop-color="#f6e3a8"/></linearGradient>
+      <radialGradient id="gl" cx=".7" cy=".62" r=".5"><stop offset="0" stop-color="#d9b25b" stop-opacity=".35"/><stop offset="1" stop-color="#d9b25b" stop-opacity="0"/></radialGradient></defs>
+      <rect width="390" height="844" fill="url(#dk)"/><rect width="390" height="844" fill="url(#gl)"/>
+      <polyline vector-effect="non-scaling-stroke" fill="none" stroke="url(#au)" stroke-width="2.5" points="0,540 20,533 32,544 44,527 56,533 68,518 80,525 92,508 104,516 116,499 128,507 140,488 152,498 164,479 176,487 188,470 200,479 212,461 224,470 236,453 248,461 260,442 272,452 284,434 296,442 308,425 320,434 332,416 344,425 356,408 368,416 390,400"/>
+    </svg>
+    <div class="htxt"><h1>Scalper</h1><p>Isyarat XAUUSD pantas · <a href="#s-prestasi" data-perf="scalper">Lihat prestasi</a></p></div>
+    <div class="kpis" id="kScalper"></div>
+    <div class="hbtn"><button class="btn b1" data-auth="register" data-plan="scalper">Langgan Scalper</button><button class="btn b2" data-auth="register">Daftar percuma</button></div>
+    <svg class="chev" width="22" height="22" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" stroke="#fff" stroke-width="2" fill="none"/></svg>
+  </section>
 
-<!-- ============ APP ============ -->
-<section id="app" class="hidden">
-  <div id="v-sig">
-    <div id="sigBox"></div>
-    <h2>Isyarat lepas</h2>
-    <div class="card"><ul id="recent" class="list"></ul></div>
-  </div>
-  <div id="v-stat" class="hidden"><div id="statBox"></div></div>
-  <div id="v-sub" class="hidden"><div id="subBox"></div></div>
-  <div id="v-acc" class="hidden"><div id="accBox"></div></div>
-</section>
+  <section class="sec" id="s-swing">
+    <svg class="art" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe6ee"/><stop offset=".6" stop-color="#eef0f2"/><stop offset="1" stop-color="#d8d2c4"/></linearGradient>
+      <linearGradient id="au2" x1="0" x2="1"><stop offset="0" stop-color="#b8923e" stop-opacity=".1"/><stop offset="1" stop-color="#9c7420"/></linearGradient></defs>
+      <rect width="390" height="844" fill="url(#sky)"/>
+      <path d="M0,540 C70,540 90,478 160,488 C230,499 250,431 320,426 C360,423 380,405 390,400" fill="none" stroke="url(#au2)" stroke-width="3" vector-effect="non-scaling-stroke"/>
+      <path d="M0,540 C70,540 90,478 160,488 C230,499 250,431 320,426 C360,423 380,405 390,400 L390,844 L0,844Z" fill="#b8923e" fill-opacity=".08"/>
+    </svg>
+    <div class="htxt"><h1>Swing</h1><p>Isyarat H4 · pegang beberapa hari · <a href="#s-prestasi" data-perf="swing">Lihat prestasi</a></p></div>
+    <div class="kpis" id="kSwing"></div>
+    <div class="hbtn"><button class="btn b1" data-auth="register" data-plan="swing">Langgan Swing</button><button class="btn b2" data-auth="register">Daftar percuma</button></div>
+  </section>
 
+  <section class="page" id="s-prestasi">
+    <h2>Prestasi sebenar</h2>
+    <p class="mute" style="margin:6px 0 18px">Setiap isyarat dijejak automatik guna harga sebenar sampai ditutup.</p>
+    <div class="seg" id="pubSeg"><button data-p="scalper" class="on">Scalper</button><button data-p="swing">Swing</button></div>
+    <div id="pubStats"></div>
+    <h3>Isyarat terkini</h3>
+    <ul class="list" id="pubRecent"></ul>
+  </section>
+
+  <section class="page" id="s-harga">
+    <h2>Harga</h2>
+    <p class="mute" style="margin:6px 0 8px" id="ibLine"></p>
+    <div id="pubPlans"></div>
+    <button class="btn b1" style="margin-top:18px" data-auth="register">Daftar & langgan</button>
+    <div id="pubWa"></div>
+  </section>
+  <footer class="foot" id="foot"></footer>
+</div>
+
+<!-- ======================= APP ======================= -->
+<main id="app" class="hidden">
+  <div class="atop"><span class="logo" id="brandA">WallStreet AI</span><span class="status"><span class="dot" id="dot"></span><span id="liveTxt">Menyambung</span></span></div>
+  <div class="seg" id="appSeg" style="margin:6px 0 4px"><button data-p="scalper" class="on">Scalper</button><button data-p="swing">Swing</button></div>
+  <div id="v-sig"></div>
+  <div id="v-stat" class="hidden"></div>
+  <div id="v-sub" class="hidden"></div>
+  <div id="v-acc" class="hidden"></div>
+</main>
 <nav id="tabs" class="tabs hidden"><div class="in">
-  <button data-tab="sig" class="on"><b>◎</b>Isyarat</button>
-  <button data-tab="stat"><b>▥</b>Statistik</button>
-  <button data-tab="sub"><b>★</b>Langganan</button>
-  <button data-tab="acc"><b>☺</b>Akaun</button>
+  <button data-tab="sig" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Isyarat</button>
+  <button data-tab="stat"><svg viewBox="0 0 24 24"><path d="M5 19V10M12 19V5M19 19v-7"/></svg>Prestasi</button>
+  <button data-tab="sub"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M4 10h16"/></svg>Langganan</button>
+  <button data-tab="acc"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.5-4 12.5-4 14 0"/></svg>Akaun</button>
 </div></nav>
 
-<!-- auth sheet -->
+<!-- auth -->
 <div id="auth" class="modal hidden"><div class="sheet">
-  <h1 id="aTitle" style="font-size:22px">Daftar</h1>
+  <h2 id="aTitle">Daftar akaun</h2>
   <form id="aForm">
     <div id="regFields">
       <label>Nama penuh</label><input name="name" autocomplete="name">
@@ -160,28 +212,34 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 6px}
     <label>Emel</label><input name="email" type="email" autocomplete="email" required>
     <label>Kata laluan</label><input name="password" type="password" autocomplete="current-password" minlength="8" required>
     <div id="aErr" class="err"></div>
-    <button class="btn b-main" type="submit" id="aBtn" style="margin-top:6px">Daftar</button>
+    <button class="btn b1" type="submit" id="aBtn">Daftar</button>
   </form>
-  <button class="btn" id="aSwitch" style="margin-top:6px;color:var(--purple2)">Sudah ada akaun? Login</button>
+  <button class="btn" id="aSwitch" style="margin-top:8px;color:var(--ink2)">Sudah ada akaun? Login</button>
   <button class="btn mute" id="aClose">Tutup</button>
 </div></div>
-
 <div id="toast" class="toast hidden"></div>
 
 <script>
 (() => {
 const $ = (id) => document.getElementById(id);
-const TRIG = {X:"MA9/21 cross",P:"Pullback ke EMA9",B:"Breakout 10 bar",M:"Candle momentum"};
-const OUT = {TP2:["TP2","g"],TP1:["TRAILING","g"],BE:["BE",""],SL:["SL","r"],TIME:["MASA",""]};
-let me = null, pub = null, tab = "sig", timer = null, lastSigKey = "", dg = 2;
+const PLAN_NAME = {scalper:"Scalper", swing:"Swing", both:"Scalper + Swing"};
+const PLAN_DESC = {scalper:"Isyarat M1 pantas · beberapa kali sehari · notifikasi segera",
+                   swing:"Isyarat H4 · beberapa kali seminggu · pegang beberapa hari", both:"Kedua-dua isyarat Scalper dan Swing"};
+const TRIG = {X:"MA9/21 cross",P:"Pullback EMA9",B:"Breakout 10 bar",M:"Candle momentum"};
+const OUT = {TP2:"TP2",TP1:"Trailing",BE:"Break-even",SL:"Cut loss",TIME:"Tamat masa",EXIT:"Tutup awal"};
+let me = null, pub = null, data = null, tab = "sig", prod = localGet("fx_prod", "scalper"), timer = null, dg = 2;
+let pubProd = "scalper", wantPlan = "scalper", prev = null;
 
+function localGet(k, d){ try { return localStorage.getItem(k) ?? d; } catch { return d; } }
+function localSet(k, v){ try { localStorage.setItem(k, v); } catch {} }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fx = (n, d = dg) => n == null || isNaN(n) ? "-" : Number(n).toFixed(d);
-const pp = (n) => n == null ? "-" : (n >= 0 ? "+" : "") + Number(n).toFixed(Math.abs(n) < 10 ? 1 : 0);
-const money = (n) => (pub || me).settings.currency + " " + Number(n).toFixed(Number(n) % 1 ? 2 : 0);
-const dt = (ts) => new Date(ts).toLocaleString("en-GB", {day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
-function toast(m, ms = 3000){ const t = $("toast"); t.textContent = m; t.classList.remove("hidden"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add("hidden"), ms); }
-
+const fx = (n, d = dg) => n == null || isNaN(n) ? "—" : Number(n).toLocaleString("en-US", {minimumFractionDigits:d, maximumFractionDigits:d});
+const pp = (n) => n == null ? "—" : (n >= 0 ? "+" : "") + Number(n).toLocaleString("en-US", {maximumFractionDigits: Math.abs(n) < 10 ? 1 : 0});
+const settingsOf = () => (me || pub || {}).settings || {currency:"RM"};
+const money = (n) => settingsOf().currency + " " + Number(n).toLocaleString("en-US", {minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2});
+const dt = (ts) => new Date(ts).toLocaleString("en-GB", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"});
+const dur = (m) => m == null ? "—" : m < 90 ? m + " min" : m < 2880 ? (m / 60).toFixed(1) + " jam" : (m / 1440).toFixed(1) + " hari";
+function toast(m, ms = 3500){ const t = $("toast"); t.textContent = m; t.classList.remove("hidden"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add("hidden"), ms); }
 async function api(path, opt = {}){
   const r = await fetch(path, {credentials:"same-origin", cache:"no-store", ...opt, headers:{"content-type":"application/json"}});
   let d = {}; try { d = await r.json(); } catch {}
@@ -189,241 +247,296 @@ async function api(path, opt = {}){
   return d;
 }
 const post = (p, b) => api(p, {method:"POST", body: JSON.stringify(b || {})});
+function brand(s){ ["brandL","brandA"].forEach((i) => $(i).textContent = s.brand); document.title = s.brand; }
+function waLink(s, text){ return s.whatsapp ? `https://wa.me/${encodeURIComponent(s.whatsapp)}?text=${encodeURIComponent(text)}` : ""; }
 
-function setLive(online, txt){ $("dot").classList.toggle("on", online); $("liveTxt").textContent = txt; }
-function brand(s){ $("brand").textContent = s.brand; document.title = s.brand; }
+// ======================================================= bunyi
+const SND = {}; ["signal","tp","profit","sl"].forEach((k) => { const a = new Audio("/snd/" + k + ".m4a"); a.preload = "auto"; SND[k] = a; });
+let soundOn = localGet("fx_snd", "1") === "1", unlocked = false;
+function unlock(){
+  if (unlocked) return; unlocked = true;
+  Object.values(SND).forEach((a) => { a.muted = true; a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); });
+}
+document.addEventListener("touchend", unlock, {once:true}); document.addEventListener("click", unlock, {once:true});
+function play(k){ if (!soundOn || !SND[k]) return; try { SND[k].currentTime = 0; SND[k].play().catch(() => {}); } catch {} }
 
-// ---------------------------------------------------------- awam
+// ======================================================= landing
 async function loadPublic(){
-  pub = await api("/api/public");
-  brand(pub.settings);
-  setLive(pub.online, pub.online ? (pub.running ? "Signal Running" : "Scanning " + (pub.sym || "GOLD")) : "EA offline");
-  $("pubStats").innerHTML = statsHtml(pub.stats);
-  $("pubRecent").innerHTML = recentHtml(pub.recent, false);
+  pub = await api("/api/public"); brand(pub.settings);
+  const k = (p) => { const w = pub[p].stats.week; return `<div><b>${w.n ? pp(w.pips) : "—"}</b><small>pip · 7 hari</small></div>
+    <div><b>${w.winRate == null ? "—" : w.winRate + "%"}</b><small>Win rate</small></div><div><b>${dur(w.avgMin)}</b><small>Purata tempoh</small></div>`; };
+  $("kScalper").innerHTML = k("scalper"); $("kSwing").innerHTML = k("swing");
+  renderPubPerf();
   const s = pub.settings;
-  $("pubPrice").innerHTML = `<div class="lbl">Sebulan</div><div class="price"><b>${money(s.price)}</b><span class="mute">/ bulan</span></div>
-    <div style="margin-top:10px" class="row"><span class="chip g">BAWAH IB -${s.ibDiscount}%</span><b class="g">${money(s.priceIb)}</b><span class="mute">/ bulan</span></div>
-    <p class="mute" style="margin-top:10px;font-size:14px">Buka akaun ${esc(s.ibBroker)} melalui link kami${s.ibCode ? " (Partner Code <b>" + esc(s.ibCode) + "</b>)" : ""} untuk dapat harga diskaun.</p>`;
+  $("ibLine").innerHTML = `Diskaun <b>${s.ibDiscount}%</b> untuk akaun ${esc(s.ibBroker)} bawah kami.`;
+  $("pubPlans").innerHTML = ["scalper","swing","both"].map((p) => planCard(p, false, false)).join("");
+  $("pubWa").innerHTML = s.whatsapp ? `<a class="btn b3" style="margin-top:10px" target="_blank" rel="noopener" href="${waLink(s, "Salam, saya nak tahu lebih lanjut tentang " + s.brand)}">Tanya admin di WhatsApp</a>` : "";
+  $("foot").innerHTML = `${esc(s.brand)} © ${new Date().getFullYear()}<br>Dagangan forex/emas berisiko tinggi dan boleh menyebabkan kerugian modal. Prestasi lalu bukan jaminan keputusan akan datang.`;
+}
+function renderPubPerf(){
+  $("pubSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.p === pubProd));
+  $("pubStats").innerHTML = statsHtml(pub[pubProd].stats);
+  $("pubRecent").innerHTML = recentHtml(pub[pubProd].recent, false);
+}
+$("pubSeg").onclick = (e) => { const p = e.target.dataset.p; if (p){ pubProd = p; renderPubPerf(); } };
+document.querySelectorAll("[data-perf]").forEach((a) => a.addEventListener("click", () => { pubProd = a.dataset.perf; renderPubPerf(); }));
+$("pub").addEventListener("scroll", () => {
+  const y = $("pub").scrollTop, h = $("pub").clientHeight, n = $("nav");
+  n.classList.toggle("onDark", y < h * 0.5); n.classList.toggle("solid", y > h * 1.5);
+}, {passive:true});
+
+function planCard(p, selectable, on){
+  const s = settingsOf(), pr = s.plans[p], ib = me && me.user.ibStatus === "verified";
+  const price = ib ? pr.ib : pr.full;
+  return `<${selectable ? `button data-plan="${p}"` : "div"} class="plan ${on ? "on" : ""}">
+    <div class="t"><b>${PLAN_NAME[p]}</b><span style="font-size:17px">${money(price)}<span class="lbl">/bln</span></span></div>
+    <p class="lbl" style="margin-top:4px">${PLAN_DESC[p]}</p>
+    ${!ib ? `<p class="lbl" style="margin-top:6px">Bawah ${esc(s.ibBroker)}: <b class="g">${money(pr.ib)}</b>/bln</p>` : ""}
+  </${selectable ? "button" : "div"}>`;
 }
 
 function statsHtml(st){
   const t = st.today, max = Math.max(1, ...st.days.map((d) => Math.abs(d.pips)));
   const names = ["Ahd","Isn","Sel","Rab","Kha","Jum","Sab"];
-  return `<div class="stack">
-    <div class="card" style="text-align:center"><div class="lbl">Jumlah pip hari ini</div>
-      <div class="big num ${t.pips >= 0 ? "g" : "r"}">${pp(t.pips)} pip</div></div>
-    <div class="grid2 st">
-      <div class="card"><div class="lbl">Win rate</div><div class="v g">${t.winRate == null ? "-" : t.winRate + "%"}</div></div>
-      <div class="card"><div class="lbl">Isyarat ditutup</div><div class="v">${t.n}</div></div>
-      <div class="card"><div class="lbl">BE / Trail / TP2</div><div class="v g">${t.be} / ${t.tp1} / ${t.tp2}</div></div>
-      <div class="card"><div class="lbl">SL kena</div><div class="v r">${t.sl}</div></div>
+  return `<div class="lbl" style="margin-top:22px">Hari ini</div>
+    <div class="big num" style="margin-top:8px">${t.n ? pp(t.pips) : "0"}<span> pip</span></div>
+    <div class="kp">
+      <div><span class="lbl">Win rate</span><b>${t.winRate == null ? "—" : t.winRate + "%"}</b></div>
+      <div><span class="lbl">Isyarat ditutup</span><b>${t.n}</b></div>
+      <div><span class="lbl">BE / Trail / TP2</span><b>${t.be} / ${t.tp1} / ${t.tp2}</b></div>
+      <div><span class="lbl">Cut loss</span><b>${t.sl}</b></div>
     </div>
-    <div class="card"><div class="row between"><b>7 hari lepas</b><b class="${st.week.pips >= 0 ? "g" : "r"}">${pp(st.week.pips)} pip</b></div>
-      <div class="bars">${st.days.map((d) => `<div class="bar"><span class="${d.pips >= 0 ? "g" : "r"}">${d.n ? pp(d.pips) : ""}</span>
-        <i class="${d.pips < 0 ? "n" : ""}" style="height:${d.n ? Math.max(4, Math.abs(d.pips) / max * 80) : 2}%"></i></div>`).join("")}</div>
-      <div class="days">${st.days.map((d, i) => `<span class="${i === 6 ? "t" : ""}">${i === 6 ? "Hari ini" : names[new Date(d.date + "T00:00:00Z").getUTCDay()]}</span>`).join("")}</div>
-      <p class="mute" style="font-size:12px;margin-top:10px">${st.week.n} isyarat ditutup dalam 7 hari${st.week.winRate != null ? " · win rate " + st.week.winRate + "%" : ""}</p>
-    </div></div>`;
+    <div style="display:flex;justify-content:space-between;margin-top:24px;font-weight:500"><span>7 hari lepas</span><span class="num">${pp(st.week.pips)} pip</span></div>
+    <div class="bars">${st.days.map((d) => `<div class="bar">${d.n ? pp(d.pips) : ""}<i class="${d.pips < 0 ? "n" : ""}" style="height:${d.n ? Math.max(3, Math.abs(d.pips) / max * 82) : 2}%"></i></div>`).join("")}</div>
+    <div class="days">${st.days.map((d, i) => `<span class="${i === 6 ? "t" : ""}">${i === 6 ? "Hari ini" : names[new Date(d.date + "T00:00:00Z").getUTCDay()]}</span>`).join("")}</div>
+    <p class="note">${st.week.n} isyarat ditutup dalam 7 hari${st.week.winRate != null ? " · win rate " + st.week.winRate + "%" : ""}${st.week.avgMin != null ? " · purata " + dur(st.week.avgMin) : ""}. Dikira automatik daripada harga sebenar.</p>`;
 }
-
 function recentHtml(list, full){
   if (!list.length) return `<li class="mute">Belum ada isyarat ditutup.</li>`;
-  return list.map((s) => { const o = OUT[s.outcome] || [s.outcome, ""];
-    return `<li><span class="tag ${s.dir > 0 ? "buy" : "sell"}">${s.dir > 0 ? "BUY" : "SELL"}</span>
-      <div style="flex:1"><b>${esc(s.sym)}</b>${full ? ` <span class="mute">@ ${fx(s.entry)}</span>` : ""}<div class="mute" style="font-size:12px">${dt(s.ts)} · ${o[0]}</div></div>
-      <b class="num ${s.result >= 0 ? "g" : "r"}">${pp(s.result)} pip</b></li>`; }).join("");
+  return list.map((s) => `<li><span class="side ${s.dir > 0 ? "g" : "r"}" style="width:38px">${s.dir > 0 ? "BUY" : "SELL"}</span>
+    <div style="flex:1">${esc(s.sym)}${full && s.entry ? ` <span class="mute num">@ ${fx(s.entry)}</span>` : ""}<div class="lbl">${dt(s.ts)} · ${OUT[s.outcome] || s.outcome}</div></div>
+    <b class="num ${s.result >= 0 ? "g" : "r"}" style="font-weight:500">${pp(s.result)} pip</b></li>`).join("");
 }
 
-// ---------------------------------------------------------- auth
+// ======================================================= auth
 let mode = "register";
-function openAuth(m){ mode = m; $("aTitle").textContent = m === "register" ? "Daftar akaun" : "Login";
+function openAuth(m, plan){ mode = m; if (plan) wantPlan = plan;
+  $("aTitle").textContent = m === "register" ? "Daftar akaun" : "Login";
   $("aBtn").textContent = m === "register" ? "Daftar" : "Login"; $("regFields").classList.toggle("hidden", m !== "register");
   $("aSwitch").textContent = m === "register" ? "Sudah ada akaun? Login" : "Belum ada akaun? Daftar";
   $("aErr").textContent = ""; $("auth").classList.remove("hidden"); }
-document.querySelectorAll("[data-auth]").forEach((b) => b.onclick = () => openAuth(b.dataset.auth));
+document.querySelectorAll("[data-auth]").forEach((b) => b.onclick = () => openAuth(b.dataset.auth, b.dataset.plan));
 $("aSwitch").onclick = () => openAuth(mode === "register" ? "login" : "register");
 $("aClose").onclick = () => $("auth").classList.add("hidden");
 $("aForm").onsubmit = async (e) => {
   e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); $("aErr").textContent = ""; $("aBtn").disabled = true;
-  try { await post("/api/u/" + mode, f); $("auth").classList.add("hidden"); e.target.reset(); await boot(); }
+  try { await post("/api/u/" + mode, f); $("auth").classList.add("hidden"); e.target.reset(); if (mode === "register") tab = "sub"; await boot(); }
   catch (err) { $("aErr").textContent = err.message; }
   $("aBtn").disabled = false;
 };
 
-// ---------------------------------------------------------- app
+// ======================================================= app
 document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => go(b.dataset.tab));
+$("appSeg").onclick = (e) => { const p = e.target.dataset.p; if (!p) return; prod = p; localSet("fx_prod", p); segUi(); render(); };
+function segUi(){ $("appSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.p === prod)); }
 function go(t){ tab = t; document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-  ["sig","stat","sub","acc"].forEach((x) => $("v-" + x).classList.toggle("hidden", x !== t)); window.scrollTo(0, 0); refresh(); }
+  ["sig","stat","sub","acc"].forEach((x) => $("v-" + x).classList.toggle("hidden", x !== t));
+  $("appSeg").classList.toggle("hidden", t === "sub" || t === "acc"); window.scrollTo(0, 0); refresh(); }
 
 async function boot(){
-  try { me = await api("/api/u/me"); } catch (e) { me = null; }
+  try { me = await api("/api/u/me"); } catch { me = null; }
   if (!me){ $("pub").classList.remove("hidden"); $("app").classList.add("hidden"); $("tabs").classList.add("hidden");
-    await loadPublic().catch(() => setLive(false, "Tiada sambungan")); return; }
+    document.querySelector('meta[name=theme-color]').content = "#0b0d12";
+    await loadPublic().catch(() => toast("Tiada sambungan ke server")); return; }
+  document.querySelector('meta[name=theme-color]').content = "#ffffff";
   brand(me.settings); $("pub").classList.add("hidden"); $("app").classList.remove("hidden"); $("tabs").classList.remove("hidden");
   if (!me.user.active && tab === "sig") tab = "sub";
-  go(tab);
+  if (me.user.active && me.user.plan === "swing" && !localGet("fx_prod", "")) prod = "swing";
+  if (me.user.active && me.user.plan !== "both") wantPlan = me.user.plan;
+  segUi(); go(tab);
 }
 
 async function refresh(){
   clearTimeout(timer);
   try {
-    if (tab === "sig" || tab === "stat") await loadSignals();
-    if (tab === "sub" || tab === "acc"){ me = await api("/api/u/me"); tab === "sub" ? renderSub() : renderAcc(); }
+    if (tab === "sig" || tab === "stat") { data = await api("/api/u/signals"); detect(); }
+    if (tab === "sub" || tab === "acc") me = await api("/api/u/me");
+    render();
   } catch (e) { if (e.status === 401) { me = null; return boot(); } }
-  timer = setTimeout(refresh, document.hidden ? 15000 : (tab === "sig" ? 3000 : 20000));
+  timer = setTimeout(refresh, document.hidden ? 15000 : (tab === "sig" ? 3000 : 15000));
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me) refresh(); });
 
-async function loadSignals(){
-  let d;
-  try { d = await api("/api/u/signals"); }
-  catch (e) {
-    if (e.status !== 402) throw e;
-    const p = await api("/api/public");
-    setLive(p.online, p.online ? (p.running ? "Signal Running" : "Scanning") : "EA offline");
-    $("sigBox").innerHTML = `<div class="card lock"><div class="ic">🔒</div><b>Langganan diperlukan</b>
-      <p class="mute" style="margin:6px 0 14px">${p.running ? "Ada isyarat sedang berjalan sekarang." : "EA sedang scan setup seterusnya."} Langgan untuk lihat Entry, SL &amp; TP dan terima notifikasi.</p>
-      <button class="btn b-main" onclick="document.querySelector('[data-tab=sub]').click()">Langgan sekarang</button></div>`;
-    $("recent").innerHTML = recentHtml(p.recent, false);
-    $("statBox").innerHTML = statsHtml(p.stats);
-    return;
+// kesan perubahan -> bunyi + getar + toast (bila app terbuka)
+function detect(){
+  const now = {};
+  for (const p of ["scalper","swing"]) { const x = data.products[p]; now[p] = x.access && x.running ? {id: x.running.id, tp1: x.running.tp1Hit} : null; }
+  if (prev) for (const p of ["scalper","swing"]) {
+    const a = prev[p], b = now[p], x = data.products[p]; if (!x.access) continue;
+    const tag = p === "swing" ? "Swing" : "Scalper";
+    if (b && (!a || a.id !== b.id)) { play("signal"); vib([200,100,200,100,200]); toast(`${tag}: isyarat ${x.running.dir > 0 ? "BUY" : "SELL"} baru`); }
+    else if (a && b && !a.tp1 && b.tp1) { play("profit"); vib([120,80,120]); toast(`${tag}: TP1 dicapai — ambil untung / alih SL`); }
+    if (a && (!b || b.id !== a.id)) {
+      const c = (x.recent || []).find((s) => s.id === a.id);
+      if (c) { const k = c.outcome === "TP2" ? "tp" : c.result > 0.5 || c.outcome === "BE" ? "profit" : "sl";
+        play(k); vib(k === "sl" ? [400,120,400] : [150,80,150]); toast(`${tag}: ${OUT[c.outcome] || c.outcome} ${pp(c.result)} pip`); }
+    }
   }
-  if (d.price && d.price.dg) dg = d.price.dg;
-  const run = d.running;
-  setLive(d.online, d.online ? (run ? "Signal Running" : "Scanning " + (d.price ? d.price.sym : "")) : "EA offline");
-  $("sigBox").innerHTML = run ? signalHtml(run, d) : `<div class="card scan"><div class="pulse"></div><b>Mencari setup…</b>
-    <p class="mute" style="margin-top:4px">${d.price ? esc(d.price.sym) + " " + fx(d.price.bid) : ""}</p>
-    <p class="mute" style="font-size:13px;margin-top:8px">Notifikasi akan dihantar sebaik isyarat baru keluar.</p></div>`;
-  $("sigBox").querySelectorAll("[data-copy]").forEach((b) => b.onclick = () => {
-    navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy).then(() => toast("Disalin: " + b.dataset.copy)); });
-  $("recent").innerHTML = recentHtml(d.recent, true);
-  $("statBox").innerHTML = statsHtml(d.stats);
-  const key = run ? run.id + ":" + run.tp1Hit : "";
-  if (lastSigKey && key && key !== lastSigKey && navigator.vibrate) navigator.vibrate([200, 100, 200]);
-  lastSigKey = key || lastSigKey;
+  prev = now;
+}
+const vib = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
+
+function render(){
+  if (tab === "sig") renderSig(); else if (tab === "stat") renderStat(); else if (tab === "sub") renderSub(); else if (tab === "acc") renderAcc();
+}
+function setLive(){
+  if (!data) return;
+  const run = data.products[prod].running;
+  $("dot").classList.toggle("on", data.online);
+  $("liveTxt").textContent = data.online ? (run ? "Isyarat berjalan" : "Live") : "EA offline";
 }
 
-function signalHtml(s, d){
-  const buy = s.dir > 0, side = buy ? "buy" : "sell";
-  const status = s.tp1Hit ? ["TP1 HIT · TRAILING AKTIF", "g"] : s.counter ? ["SL DIKETATKAN (ISYARAT BERLAWANAN)", "y"] : ["RUNNING", ""];
-  const trig = (s.info.trig || "").split("").map((c) => TRIG[c]).filter(Boolean);
+function renderSig(){
+  if (!data) return; setLive();
+  if (data.price && data.price.dg) dg = data.price.dg;
+  const x = data.products[prod], el = $("v-sig");
+  if (!x.access){
+    el.innerHTML = `<div class="lock"><h2>${PLAN_NAME[prod]} dikunci</h2>
+      <p class="mute" style="margin:8px 0 22px">${x.running ? "Ada isyarat sedang berjalan sekarang." : "EA sedang mencari setup seterusnya."}
+      ${me && me.user.active ? `Pelan anda (${PLAN_NAME[me.user.plan]}) tidak termasuk ${PLAN_NAME[prod]}.` : "Langgan untuk lihat Entry, SL dan TP serta terima notifikasi."}</p>
+      <button class="btn b1" data-go="sub" data-want="${me && me.user.active ? "both" : prod}">Langgan ${me && me.user.active ? "Scalper + Swing" : PLAN_NAME[prod]}</button></div>
+      <h3>Keputusan terkini</h3><ul class="list">${recentHtml(x.recent, false)}</ul>`;
+  } else {
+    const s = x.running;
+    el.innerHTML = (s ? sigHtml(s) : `<div class="scan"><div class="pulse"></div><div style="font-size:20px;font-weight:500">Mencari setup</div>
+      <p class="mute" style="margin-top:6px">${data.price ? esc(data.price.sym) + " " + fx(data.price.bid) : ""}</p>
+      <p class="lbl" style="margin-top:14px">Notifikasi dihantar sebaik isyarat ${PLAN_NAME[prod]} baru keluar.</p></div>`) +
+      `<h3>Isyarat lepas</h3><ul class="list">${recentHtml(x.recent, true)}</ul>`;
+  }
+  el.querySelectorAll("[data-copy]").forEach((r) => r.onclick = () => {
+    navigator.clipboard && navigator.clipboard.writeText(r.dataset.copy).then(() => toast("Disalin: " + r.dataset.copy), () => {}); });
+  el.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => { wantPlan = b.dataset.want; go(b.dataset.go); });
+}
+
+function sigHtml(s){
+  const buy = s.dir > 0, trig = (s.info.trig || "").split("").map((c) => TRIG[c]).filter(Boolean);
   const ar = (v) => v > 0 ? "▲" : v < 0 ? "▼" : "–";
-  const wm = Array(40).fill(esc(d.wm) + " · " + new Date().toLocaleDateString("en-GB")).join("   ");
-  const slLbl = s.slp >= 0 ? "STOP LOSS (TRAIL)" : s.slp > -1 ? "STOP LOSS (BE)" : "STOP LOSS";
-  return `<div class="sig ${side}"><div class="wm">${wm}<br>${wm}<br>${wm}<br>${wm}<br>${wm}<br>${wm}<br>${wm}<br>${wm}<br>${wm}<br>${wm}<br>${wm}<br>${wm}</div>
-    <div class="stack" style="position:relative">
-      <div class="row between"><span class="sym">${esc(s.sym)}</span><span class="side ${side}">${buy ? "▲ BUY" : "▼ SELL"}</span></div>
-      <div class="row between"><span class="chip ${status[1]}">${status[0]}</span><span class="mute" style="font-size:12px">${dt(s.ts)}</span></div>
-      <div class="runbox ${s.cur < 0 ? "neg" : ""}"><span class="lbl">Running</span><b class="num ${s.cur >= 0 ? "g" : "r"}">${pp(s.cur)} pip</b>
-        <span class="peak">peak ${pp(s.peak)}</span></div>
-      <div class="reason"><div class="lbl">Sebab isyarat</div><b>${esc(trig[0] || "Setup EA")}</b>
-        <ul>${trig.slice(1).map((t) => `<li>${esc(t)}</li>`).join("")}
-          <li>Trend M5 ${ar(s.info.m5)} · M15 ${ar(s.info.m15)} · H1 ${ar(s.info.h1)}</li>
-          <li>Skor isyarat ${s.info.score || "-"}</li></ul></div>
-      <div class="lvl entry"><div class="lbl">Entry</div><div class="v num">${fx(s.entry)}<button class="copy" data-copy="${fx(s.entry)}">⧉</button></div></div>
-      <div class="grid2">
-        <div class="lvl"><div class="lbl r">${slLbl}</div><div class="v num">${fx(s.sl)}<button class="copy" data-copy="${fx(s.sl)}">⧉</button></div>
-          <div class="mute" style="font-size:12px">${pp(s.slp)} pip</div></div>
-        <div class="lvl ${s.tp1Hit ? "hit" : ""}"><div class="lbl g">TP1 ${s.tp1Hit ? "✓" : ""}</div><div class="v num">${fx(s.tp1)}<button class="copy" data-copy="${fx(s.tp1)}">⧉</button></div>
-          <div class="mute" style="font-size:12px">+${Math.round(s.tp1p)} pip · trailing</div></div>
-      </div>
-      <div class="lvl"><div class="lbl g">TP2</div><div class="v num">${fx(s.tp2)}<button class="copy" data-copy="${fx(s.tp2)}">⧉</button></div>
-        <div class="mute" style="font-size:12px">+${Math.round(s.tp2p)} pip</div></div>
-      <p class="mute" style="font-size:12px">Bila TP1 kena, alihkan SL ikut harga (trailing). Isyarat ditutup automatik selepas 2 jam jika belum kena TP/SL.</p>
-    </div></div>`;
+  const reason = s.product === "swing" ? (s.note || "Setup Swing") :
+    `${trig.join(" · ") || "Setup EA"} · M5${ar(s.info.m5)} M15${ar(s.info.m15)} H1${ar(s.info.h1)}`;
+  const st = s.tp1Hit ? (s.trail ? "TP1 dicapai · SL ikut harga" : "TP1 dicapai · SL di Entry (BE)") : s.counter ? "SL diketatkan" : "Menuju TP1";
+  const pct = Math.max(0, Math.min(100, s.cur / s.tp2p * 100)), m1 = Math.min(100, s.tp1p / s.tp2p * 100);
+  const slTag = s.slp >= 0.5 ? "kunci untung" : s.slp > -0.5 ? "break-even" : "";
+  return `<div class="sigcard"><span class="wm">${esc(data.wm)}</span>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class="side ${buy ? "g" : "r"}">${buy ? "BUY" : "SELL"} · ${esc(s.sym)}</span><span class="lbl">${dt(s.ts)}</span></div>
+    <div class="big num" style="margin-top:14px;color:${s.cur < 0 ? "var(--red)" : "var(--ink)"}">${pp(s.cur)}<span> pip</span></div>
+    <div class="lbl" style="margin-top:6px">Peak ${pp(s.peak)} · ${st}</div>
+    <div class="prog ${s.cur < 0 ? "neg" : ""}"><i style="width:${s.cur < 0 ? Math.min(100, s.cur / s.slp * 100) : pct}%"></i><em style="left:${m1}%"></em></div>
+    <div style="display:flex;justify-content:space-between" class="lbl"><span>Entry</span><span>TP1</span><span>TP2</span></div>
+    <div style="border-top:1px solid var(--line);margin-top:20px">
+      <div class="row vrow" data-copy="${fx(s.entry)}"><span>Entry</span><b class="num">${fx(s.entry)}</b></div>
+      <div class="row vrow" data-copy="${fx(s.sl)}"><span>Stop loss${slTag ? `<small>${slTag}</small>` : ""}</span><b class="num">${fx(s.sl)}</b></div>
+      <div class="row vrow" data-copy="${fx(s.tp1)}"><span>TP1<small>${s.tp1Hit ? "✓ " : ""}+${Math.round(s.tp1p)} pip</small></span><b class="num">${fx(s.tp1)}</b></div>
+      <div class="row vrow" data-copy="${fx(s.tp2)}"><span>TP2<small>+${Math.round(s.tp2p)} pip</small></span><b class="num">${fx(s.tp2)}</b></div>
+      <div class="row"><span>Sebab</span><span style="font-size:13px;color:var(--ink2);text-align:right;max-width:65%">${esc(reason)}</span></div>
+    </div>
+    <p class="note">Tekan harga untuk salin. ${s.product === "swing" ? "Bila TP1 kena, ambil sebahagian untung dan alih SL ke Entry." : "Bila TP1 kena, ambil sebahagian untung dan alih SL ikut harga. Isyarat ditutup automatik selepas 2 jam."}</p>
+  </div>`;
 }
 
-// ---------------------------------------------------------- langganan
+function renderStat(){
+  if (!data) return; setLive();
+  $("v-stat").innerHTML = statsHtml(data.products[prod].stats) + `<h3>Isyarat lepas</h3><ul class="list">${recentHtml(data.products[prod].recent, data.products[prod].access)}</ul>`;
+}
+
+// ======================================================= langganan
+let months = 1;
 function renderSub(){
   const u = me.user, s = me.settings, ib = u.ibStatus === "verified";
-  const price = ib ? s.priceIb : s.price;
   const pend = me.payments.find((p) => p.status === "pending");
-  const ibBox = ib ? `<span class="chip g">IB DISAHKAN · DISKAUN ${s.ibDiscount}%</span>` :
-    `<p class="mute" style="font-size:14px">Buka akaun <b>${esc(s.ibBroker)}</b> bawah kami dan dapat <b class="g">diskaun ${s.ibDiscount}%</b> (${money(s.priceIb)} sebulan).</p>
-     <div style="margin-top:12px"><b>1. Buka akaun ${esc(s.ibBroker)} melalui link ini</b></div>
-     ${s.ibLink ? `<a class="btn b-green" style="margin-top:8px" href="${esc(s.ibLink)}" target="_blank" rel="noopener">Buka akaun ${esc(s.ibBroker)} ↗</a>` : ""}
-     ${s.ibCode ? `<div class="row between pre" style="margin-top:8px"><span>Partner Code: <b>${esc(s.ibCode)}</b></span><button class="chip" id="codeBtn">SALIN</button></div>` : ""}
-     <div style="margin-top:14px"><b>2. Verify MyKad + deposit</b></div>
-     <p class="mute" style="font-size:13px">Lengkapkan pengesahan identiti dan buat deposit dalam akaun ${esc(s.ibBroker)} tersebut.</p>
-     <div style="margin-top:14px"><b>3. Hantar no. akaun MT5 ${esc(s.ibBroker)} kau</b></div>
-     <input id="mt5" inputmode="numeric" style="margin-top:8px" placeholder="cth. 12345678" value="${esc(u.mt5 || "")}">
-     ${u.ibStatus === "pending" ? `<p class="chip y" style="margin-top:10px">MENUNGGU PENGESAHAN ADMIN</p>` : ""}
-     ${u.ibStatus === "rejected" ? `<p class="r" style="font-size:14px;margin-top:8px">Ditolak: ${esc(u.ibNote || "akaun tidak dijumpai bawah IB")}</p>` : ""}
-     <button id="ibBtn" class="btn b-ghost" style="margin-top:10px">${u.ibStatus === "pending" ? "Hantar semula" : "Done - mohon diskaun IB"}</button>`;
-  $("subBox").innerHTML = `<div class="stack">
-    <div class="card"><div class="lbl">Status</div>
-      ${u.active ? `<div class="v g" style="font-size:22px;font-weight:800">AKTIF</div><div class="mute">sehingga ${dt(u.planUntil)}</div>`
-                 : `<div class="r" style="font-size:22px;font-weight:800">TIDAK AKTIF</div>${u.planUntil ? `<div class="mute">tamat ${dt(u.planUntil)}</div>` : ""}`}</div>
-    <h2>Diskaun IB</h2><div class="card">${ibBox}</div>
-    <h2>Bayar langganan</h2>
-    <div class="card">${pend ? `<b>Bayaran ${money(pend.amount)} sedang disemak admin.</b><p class="mute" style="font-size:14px;margin-top:4px">Akses dibuka sebaik diluluskan.</p>${waBtn(s, "Salam admin, saya dah hantar bukti bayaran langganan " + s.brand + " (" + money(pend.amount) + "). Emel: " + u.email)}` : `
-      <label>Tempoh</label><select id="months">${[1,3,6,12].map((m) => `<option value="${m}">${m} bulan · ${money(price * m)}</option>`).join("")}</select>
-      <label>Bayar ke</label><div class="pre">${esc(s.bank || "Maklumat bayaran belum ditetapkan admin.")}</div>
+  const amount = (ib ? s.plans[wantPlan].ib : s.plans[wantPlan].full) * months;
+  const ibBox = ib ? `<div class="row" style="border-top:1px solid var(--line)"><span>Akaun ${esc(s.ibBroker)}</span><b class="g">Disahkan · -${s.ibDiscount}%</b></div>` :
+   `<p class="mute" style="font-size:14px">Buka akaun <b>${esc(s.ibBroker)}</b> bawah kami dan dapat <b class="g">diskaun ${s.ibDiscount}%</b> untuk semua pelan.</p>
+    <div class="row" style="border-top:1px solid var(--line);margin-top:10px"><span>1. Buka akaun ${esc(s.ibBroker)}</span>${s.ibLink ? `<a href="${esc(s.ibLink)}" target="_blank" rel="noopener" style="color:var(--blue);font-weight:500;text-decoration:none">Buka ↗</a>` : ""}</div>
+    ${s.ibCode ? `<div class="row vrow" data-copy="${esc(s.ibCode)}"><span>Partner Code</span><b>${esc(s.ibCode)}</b></div>` : ""}
+    <div class="row"><span>2. Verify MyKad + deposit</span><span class="lbl">dalam ${esc(s.ibBroker)}</span></div>
+    <label>3. No. akaun MT5 ${esc(s.ibBroker)}</label><input id="mt5" inputmode="numeric" placeholder="cth. 12345678" value="${esc(u.mt5 || "")}">
+    ${u.ibStatus === "pending" ? `<p class="lbl" style="margin-top:8px;color:var(--gold)">Menunggu pengesahan admin</p>` : ""}
+    ${u.ibStatus === "rejected" ? `<p class="r" style="font-size:13px;margin-top:8px">Ditolak: ${esc(u.ibNote || "akaun tidak dijumpai bawah IB")}</p>` : ""}
+    <button id="ibBtn" class="btn b3" style="margin-top:12px">${u.ibStatus === "pending" ? "Hantar semula" : "Done — mohon diskaun"}</button>`;
+  $("v-sub").innerHTML = `
+    <h2 style="font-size:28px;font-weight:500;margin-top:10px">${u.active ? PLAN_NAME[u.plan] : "Pilih pelan"}</h2>
+    <p class="lbl" style="margin-top:4px">${u.active ? "Aktif sehingga " + dt(u.planUntil) : u.planUntil ? "Tamat " + dt(u.planUntil) : "Belum melanggan"}</p>
+    ${pend ? `<div class="pre" style="margin-top:20px">Bayaran ${money(pend.amount)} (${PLAN_NAME[pend.plan] || ""}, ${pend.months} bulan) sedang disemak admin. Akses dibuka sebaik diluluskan.</div>
+      ${s.whatsapp ? `<a class="btn bwa" style="margin-top:10px" target="_blank" rel="noopener" href="${waLink(s, "Salam admin, saya dah hantar bukti bayaran " + PLAN_NAME[pend.plan] + " (" + money(pend.amount) + "). Emel: " + u.email)}">Maklumkan admin di WhatsApp</a>` : ""}` : `
+      <div style="margin-top:14px">${["scalper","swing","both"].map((p) => planCard(p, true, p === wantPlan)).join("")}</div>
+      <label>Tempoh</label><select id="months">${[1,3,6,12].map((m) => `<option value="${m}" ${m === months ? "selected" : ""}>${m} bulan</option>`).join("")}</select>
+      <div class="row" style="margin-top:8px"><span>Jumlah</span><b class="num">${money(amount)}</b></div>
+      <h3>Bayar ke</h3><div class="pre">${esc(s.bank || "Maklumat bayaran belum ditetapkan.")}</div>
       <label>No. rujukan transaksi</label><input id="ref" placeholder="cth. 202611241234">
-      <label>Resit (gambar / screenshot)</label><input id="rcpt" type="file" accept="image/*">
+      <label>Resit (gambar / screenshot)</label><input id="rcpt" type="file" accept="image/*" style="padding:9px">
       <div id="payErr" class="err"></div>
-      <button id="payBtn" class="btn b-main">Hantar bukti bayaran</button>`}</div>
-    ${me.payments.length ? `<h2>Sejarah bayaran</h2><div class="card"><ul class="list">${me.payments.map((p) => `<li><div style="flex:1">${money(p.amount)} · ${p.months} bulan
-      <div class="mute" style="font-size:12px">${dt(p.ts)}${p.note ? " · " + esc(p.note) : ""}</div></div>
-      <span class="chip ${p.status === "approved" ? "g" : p.status === "rejected" ? "r" : "y"}">${{approved:"LULUS",rejected:"DITOLAK",pending:"DISEMAK"}[p.status]}</span></li>`).join("")}</ul></div>` : ""}
-  </div>`;
-  const cb = $("codeBtn");
-  if (cb) cb.onclick = () => navigator.clipboard && navigator.clipboard.writeText(s.ibCode).then(() => toast("Partner Code disalin"));
-  const ibBtn = $("ibBtn");
-  if (ibBtn) ibBtn.onclick = async () => { try { await post("/api/u/ib", {mt5: $("mt5").value}); toast("Permohonan IB dihantar"); refresh(); } catch (e) { toast(e.message, 4000); } };
+      <button id="payBtn" class="btn b1">Hantar bukti bayaran</button>`}
+    <h3>Diskaun ${esc(s.ibBroker)}</h3>${ibBox}
+    ${me.payments.length ? `<h3>Sejarah bayaran</h3><ul class="list">${me.payments.map((p) => `<li><div style="flex:1">${money(p.amount)} · ${PLAN_NAME[p.plan] || ""} · ${p.months} bln
+      <div class="lbl">${dt(p.ts)}${p.note ? " · " + esc(p.note) : ""}</div></div>
+      <span class="lbl" style="font-weight:600;color:${p.status === "approved" ? "var(--green)" : p.status === "rejected" ? "var(--red)" : "var(--gold)"}">${{approved:"LULUS",rejected:"DITOLAK",pending:"DISEMAK"}[p.status]}</span></li>`).join("")}</ul>` : ""}`;
+  const v = $("v-sub");
+  v.querySelectorAll("[data-plan]").forEach((b) => b.onclick = () => { wantPlan = b.dataset.plan; renderSub(); });
+  v.querySelectorAll("[data-copy]").forEach((r) => r.onclick = () => navigator.clipboard && navigator.clipboard.writeText(r.dataset.copy).then(() => toast("Disalin: " + r.dataset.copy)));
+  const ms = $("months"); if (ms) ms.onchange = () => { months = Number(ms.value); renderSub(); };
+  const ibBtn = $("ibBtn"); if (ibBtn) ibBtn.onclick = async () => { try { await post("/api/u/ib", {mt5: $("mt5").value}); toast("Permohonan dihantar"); refresh(); } catch (e) { toast(e.message); } };
   const payBtn = $("payBtn");
   if (payBtn) payBtn.onclick = async () => {
     $("payErr").textContent = ""; const f = $("rcpt").files[0];
     if (!f) return $("payErr").textContent = "Pilih gambar resit";
     payBtn.disabled = true;
-    try { const receipt = await shrink(f); await post("/api/u/pay", {months: $("months").value, ref: $("ref").value, receipt}); toast("Bukti bayaran dihantar"); refresh(); }
+    try { const receipt = await shrink(f); await post("/api/u/pay", {plan: wantPlan, months, ref: $("ref").value, receipt}); toast("Bukti bayaran dihantar"); refresh(); }
     catch (e) { $("payErr").textContent = e.message; }
     payBtn.disabled = false;
   };
 }
-
 function shrink(file){
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
       let w = img.width, h = img.height; const m = 1400 / Math.max(w, h); if (m < 1){ w = Math.round(w * m); h = Math.round(h * m); }
-      const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h);
-      URL.revokeObjectURL(url);
+      const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
       let q = 0.8, out = c.toDataURL("image/jpeg", q);
       while (out.length > 1_300_000 && q > 0.3){ q -= 0.15; out = c.toDataURL("image/jpeg", q); }
       out.length > 1_400_000 ? rej(new Error("Gambar terlalu besar")) : res(out);
     };
-    img.onerror = () => rej(new Error("Fail bukan gambar"));
-    img.src = url;
+    img.onerror = () => rej(new Error("Fail bukan gambar")); img.src = url;
   });
 }
 
-function waBtn(s, text){
-  if (!s.whatsapp) return "";
-  return `<a class="btn b-green" style="margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(s.whatsapp)}?text=${encodeURIComponent(text)}">Chat WhatsApp admin</a>`;
-}
-
-// ---------------------------------------------------------- akaun & notifikasi
+// ======================================================= akaun
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 function renderAcc(){
-  const u = me.user, s = me.settings;
-  const pushOk = "serviceWorker" in navigator && "PushManager" in window;
-  $("accBox").innerHTML = `<div class="stack">
-    <div class="card"><b>${esc(u.name)}</b><div class="mute">${esc(u.email)}<br>${esc(u.phone)}</div></div>
-    <h2>Notifikasi phone</h2>
-    <div class="card">${isIOS && !standalone ? `<p style="font-size:14px">iPhone: tekan butang <b>Share</b> di Safari → <b>Add to Home Screen</b>, kemudian buka app dari skrin utama dan tekan butang di bawah.</p>` : ""}
-      ${pushOk ? `<button id="pushBtn" class="btn b-main" style="margin-top:8px">${me.push ? "Notifikasi aktif ✓ (tekan untuk uji semula)" : "Aktifkan notifikasi isyarat"}</button>`
-               : `<p class="mute" style="font-size:14px">Browser ini tidak menyokong notifikasi push.</p>`}
-      <p class="mute" style="font-size:12px;margin-top:8px">Notifikasi untuk isyarat baru, TP1, TP2 dan SL — walaupun phone dikunci.</p></div>
-    ${s.contact || s.whatsapp ? `<h2>Bantuan</h2><div class="card">${s.contact ? `<div class="pre">${esc(s.contact)}</div>` : ""}${waBtn(s, "Salam admin, saya pelanggan " + s.brand + " (" + u.email + "). ")}</div>` : ""}
-    <button id="outBtn" class="btn b-ghost">Log keluar</button>
-    <p class="disc">Akaun hanya boleh digunakan pada ${2} peranti serentak. Isyarat tertakluk pada watermark nama anda — jangan kongsi.</p>
-  </div>`;
+  const u = me.user, s = me.settings, pushOk = "serviceWorker" in navigator && "PushManager" in window;
+  $("v-acc").innerHTML = `
+    <h2 style="font-size:28px;font-weight:500;margin-top:10px">${esc(u.name)}</h2>
+    <p class="lbl" style="margin-top:4px">${esc(u.email)} · ${esc(u.phone)}</p>
+    <h3>Notifikasi phone</h3>
+    ${isIOS && !standalone ? `<p class="pre" style="font-size:14px;margin-bottom:10px">iPhone: tekan <b>Share</b> di Safari → <b>Add to Home Screen</b>, buka app dari skrin utama, kemudian tekan butang di bawah.</p>` : ""}
+    ${pushOk ? `<button id="pushBtn" class="btn b1">${me.push ? "Notifikasi aktif ✓ — tekan untuk sambung semula" : "Aktifkan notifikasi"}</button>` : `<p class="mute">Browser ini tidak menyokong notifikasi push.</p>`}
+    <p class="note">Notifikasi untuk isyarat baru, TP1 (ambil untung), TP2, cut loss dan tutup awal — walaupun phone dikunci.</p>
+    <h3>Bunyi dalam app</h3>
+    <div class="row" style="border-top:1px solid var(--line)"><span>Bunyi alert</span><button id="sndBtn" style="font-weight:500;color:var(--blue)">${soundOn ? "ON" : "OFF"}</button></div>
+    <div class="row vrow" data-snd="signal"><span>Isyarat baru</span><span class="lbl">▶ dengar</span></div>
+    <div class="row vrow" data-snd="profit"><span>TP1 / ambil untung awal</span><span class="lbl">▶ dengar</span></div>
+    <div class="row vrow" data-snd="tp"><span>Take profit (TP2)</span><span class="lbl">▶ dengar</span></div>
+    <div class="row vrow" data-snd="sl"><span>Cut loss</span><span class="lbl">▶ dengar</span></div>
+    <p class="note">Bunyi khas dimainkan bila app terbuka. Bila phone dikunci, notifikasi guna bunyi default phone.</p>
+    ${s.whatsapp || s.contact ? `<h3>Bantuan</h3>${s.contact ? `<p class="mute" style="margin-bottom:10px">${esc(s.contact)}</p>` : ""}
+      ${s.whatsapp ? `<a class="btn bwa" target="_blank" rel="noopener" href="${waLink(s, "Salam admin, saya pelanggan " + s.brand + " (" + u.email + "). ")}">Chat WhatsApp admin</a>` : ""}` : ""}
+    <button id="outBtn" class="btn b3" style="margin-top:28px">Log keluar</button>
+    <p class="note">Akaun boleh digunakan pada 2 peranti serentak. Nama anda dipaparkan pada setiap isyarat — jangan kongsi.</p>`;
   const pb = $("pushBtn"); if (pb) pb.onclick = enablePush;
-  $("outBtn").onclick = async () => { await post("/api/u/logout"); me = null; tab = "sig"; boot(); };
+  $("sndBtn").onclick = () => { soundOn = !soundOn; localSet("fx_snd", soundOn ? "1" : "0"); renderAcc(); if (soundOn) play("signal"); };
+  $("v-acc").querySelectorAll("[data-snd]").forEach((r) => r.onclick = () => { const o = soundOn; soundOn = true; play(r.dataset.snd); soundOn = o; });
+  $("outBtn").onclick = async () => { await post("/api/u/logout"); me = null; data = null; prev = null; tab = "sig"; boot(); };
 }
-
 async function enablePush(){
   try {
     const perm = await Notification.requestPermission();
@@ -437,8 +550,10 @@ async function enablePush(){
     toast("Notifikasi diaktifkan ✓"); refresh();
   } catch (e) { toast("Gagal: " + e.message, 5000); }
 }
+// skrin lebar (desktop): regang lukisan latar supaya graf kekal di antara tajuk & angka
+function fitArt(){ document.querySelectorAll("svg.art").forEach((v) => v.setAttribute("preserveAspectRatio", innerWidth > innerHeight ? "none" : "xMidYMid slice")); }
+addEventListener("resize", fitArt); fitArt();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-
 boot();
 })();
 </script>

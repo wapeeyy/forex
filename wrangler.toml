@@ -28,3 +28,9 @@ new_sqlite_classes = ["Hub"]
 type = "Data"
 globs = ["**/*.png"]
 fallthrough = true
+
+# Bunyi notifikasi & font (Inter, lesen SIL OFL)
+[[rules]]
+type = "Data"
+globs = ["**/*.m4a", "**/*.woff2"]
+fallthrough = true

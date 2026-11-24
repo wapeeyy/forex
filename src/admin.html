@@ -119,10 +119,24 @@ input{font:inherit;color:var(--text);background:var(--card);border:1px solid var
 <main id="app" class="hidden">
   <nav class="atabs">
     <button data-at="panel" class="on">Panel EA</button>
+    <button data-at="sigs">Isyarat</button>
     <button data-at="users">Pelanggan<span id="bUsers" class="badge hidden"></span></button>
     <button data-at="pays">Bayaran<span id="bPays" class="badge hidden"></span></button>
     <button data-at="set">Tetapan</button>
   </nav>
+  <div id="t-sigs" class="hidden">
+    <h2 style="margin-top:0">Isyarat berjalan</h2>
+    <div id="runList"></div>
+    <h2>Isyarat Swing baru</h2>
+    <form id="swForm" class="card">
+      <div class="grid2"><button type="button" class="btn b-ghost" data-dir="1">BUY</button><button type="button" class="btn b-ghost" data-dir="-1">SELL</button></div>
+      <div class="grid2"><div><label>Entry</label><input name="entry" inputmode="decimal"></div><div><label>Stop loss</label><input name="sl" inputmode="decimal"></div></div>
+      <div class="grid2"><div><label>TP1</label><input name="tp1" inputmode="decimal"></div><div><label>TP2</label><input name="tp2" inputmode="decimal"></div></div>
+      <label>Sebab / nota (dilihat pelanggan)</label><input name="note" placeholder="cth. Breakout H4 · D1 & H4 naik">
+      <button class="btn b-buy" style="margin-top:14px" type="submit" id="swBtn">Hantar isyarat Swing</button>
+      <p class="k" style="margin-top:8px">Notifikasi dihantar kepada pelanggan Swing / Scalper + Swing. Harga dijejak guna harga dari EA (EA mesti online).</p>
+    </form>
+  </div>
   <div id="t-users" class="hidden">
     <div class="card num" id="uCounts" style="margin-bottom:10px"></div>
     <input id="uq" placeholder="Cari nama / emel / telefon / no. MT5">
@@ -137,7 +151,9 @@ input{font:inherit;color:var(--text);background:var(--card);border:1px solid var
   <div id="t-set" class="hidden">
     <form id="setForm" class="card">
       <label>Nama jenama</label><input name="brand">
-      <div class="grid2"><div><label>Mata wang</label><input name="currency"></div><div><label>Harga sebulan</label><input name="price" type="number" step="0.01" min="0"></div></div>
+      <label>Mata wang</label><input name="currency">
+      <div class="grid2"><div><label>Harga Scalper /bln</label><input name="price" type="number" step="0.01" min="0"></div><div><label>Harga Swing /bln</label><input name="priceSwing" type="number" step="0.01" min="0"></div></div>
+      <label>Harga Scalper + Swing /bln</label><input name="priceBoth" type="number" step="0.01" min="0">
       <label>Diskaun IB (%)</label><input name="ibDiscount" type="number" min="0" max="100">
       <div class="grid2"><div><label>Broker IB</label><input name="ibBroker" placeholder="XM"></div><div><label>Partner Code</label><input name="ibCode" placeholder="GFKBM"></div></div>
       <label>Link IB (https://...)</label><input name="ibLink" placeholder="https://...">
@@ -437,12 +453,40 @@ let atab = "panel", pstat = "pending";
 const dts = (ts) => ts ? new Date(ts).toLocaleString("en-GB", {day:"2-digit",month:"short",year:"2-digit",hour:"2-digit",minute:"2-digit"}) : "-";
 document.querySelectorAll("[data-at]").forEach((b) => b.onclick = () => {
   atab = b.dataset.at; document.querySelectorAll("[data-at]").forEach((x) => x.classList.toggle("on", x === b));
-  ["panel","users","pays","set"].forEach((t) => $("t-" + t).classList.toggle("hidden", t !== atab));
+  ["panel","sigs","users","pays","set"].forEach((t) => $("t-" + t).classList.toggle("hidden", t !== atab));
   $("actions").classList.toggle("hidden", atab !== "panel");
+  if (atab === "sigs") renderRun(lastD);
   if (atab === "users") loadUsers(); if (atab === "pays") loadPays(); if (atab === "set") loadSet();
 });
 function badge(id, n){ $(id).textContent = n; $(id).classList.toggle("hidden", !n); }
+let lastD = null, swDir = 1;
+const PLN = {scalper:"Scalper", swing:"Swing", both:"Scalper + Swing"};
+function runCard(s, label){
+  if (!s) return `<div class="card mute" style="margin-bottom:10px">${label}: tiada isyarat berjalan.</div>`;
+  const dg = digits();
+  return `<div class="card" style="margin-bottom:10px"><div class="row between"><b class="${s.dir>0?"up":"dn"}">${label} · ${s.dir>0?"BUY":"SELL"} ${esc(s.sym)} @ ${fmt(s.entry,dg)}</b>
+    <b class="num ${s.cur>=0?"up":"dn"}">${sgn(s.cur,1)} pip</b></div>
+    <div class="k">SL ${fmt(s.sl,dg)} · TP1 ${fmt(s.tp1,dg)}${s.tp1Hit?" ✓":""} · TP2 ${fmt(s.tp2,dg)} · peak ${sgn(s.peak,1)}</div>
+    <button class="btn b-warn" style="margin-top:10px" data-close="${s.id}" data-pl="${s.cur}">Tutup sekarang (${s.cur>=0?"ambil untung":"cut loss"})</button></div>`;
+}
+function renderRun(d){
+  if (!d) return;
+  $("runList").innerHTML = runCard(d.signal, "Scalper") + runCard(d.swing, "Swing");
+  $("runList").querySelectorAll("[data-close]").forEach((b) => b.onclick = async () => {
+    if (!confirm(`Tutup isyarat ini sekarang pada harga semasa (${sgn(Number(b.dataset.pl),1)} pip)? Pelanggan akan dapat notifikasi.`)) return;
+    if (await act("/api/admin/close", {id: b.dataset.close}, "Isyarat ditutup")) { clearTimeout(timer); poll(); }
+  });
+}
+$("swForm").querySelectorAll("[data-dir]").forEach((b) => b.onclick = () => { swDir = Number(b.dataset.dir);
+  $("swForm").querySelectorAll("[data-dir]").forEach((x) => x.className = "btn " + (Number(x.dataset.dir) === swDir ? (swDir > 0 ? "b-buy" : "b-sell") : "b-ghost")); });
+$("swForm").querySelector("[data-dir='1']").click();
+$("swForm").onsubmit = async (e) => {
+  e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.dir = swDir;
+  if (!confirm(`Hantar isyarat SWING ${swDir>0?"BUY":"SELL"} @ ${f.entry} kepada pelanggan?`)) return;
+  if (await act("/api/admin/swing", f, "Isyarat Swing dihantar")) { e.target.reset(); clearTimeout(timer); poll(); }
+};
 function renderAdmin(d){
+  lastD = d; if (atab === "sigs") renderRun(d);
   const c = d.counts || {}; badge("bUsers", c.ib); badge("bPays", c.pay);
   $("uCounts").innerHTML = `Pelanggan: <b>${c.users||0}</b> · Aktif: <b class="up">${c.active||0}</b> · IB menunggu: <b>${c.ib||0}</b> · Bayaran menunggu: <b>${c.pay||0}</b>`;
   const s = d.signal, t = d.stats && d.stats.today, dg = digits();
@@ -459,10 +503,11 @@ async function loadUsers(){
     <div class="row between"><b>${esc(u.name)}</b><span class="tag ${u.active?"buy":"sell"}">${u.blocked?"DISEKAT":u.active?"AKTIF":"TIDAK AKTIF"}</span></div>
     <div class="k">${esc(u.email)} · ${esc(u.phone)} · daftar ${dts(u.created)}</div>
     <div class="k">Pelan sehingga: ${u.plan_until?dts(u.plan_until):"-"} · Peranti: ${u.sess} ${u.pend?`· <b style="color:var(--warn)">${u.pend} bayaran menunggu</b>`:""}</div>
+    <div class="k">Pelan: <b>${PLN[u.plan]||u.plan||"-"}</b></div>
     <div class="k">IB: <b style="color:${u.ib_status==="pending"?"var(--warn)":u.ib_status==="verified"?"var(--buy)":"inherit"}">${IBL[u.ib_status]||u.ib_status}</b>${u.mt5?` · MT5 <b>${esc(u.mt5)}</b>`:""}</div>
     <div class="acts">
       ${u.ib_status==="pending"?`<button class="ok" data-a="ib_verify">Sahkan IB</button><button class="no" data-a="ib_reject">Tolak IB</button>`:""}
-      <button data-a="extend">+/- hari</button>
+      <button data-a="extend">+/- hari</button><button data-a="set_plan">Tukar pelan</button>
       <button data-a="${u.blocked?"unblock":"block"}">${u.blocked?"Buka sekatan":"Sekat"}</button>
       <button data-a="reset_pw">Reset kata laluan</button><button data-a="logout_all">Log keluar peranti</button>
     </div></div>`).join("") : `<p class="mute">Tiada pelanggan.</p>`;
@@ -470,6 +515,7 @@ async function loadUsers(){
     const id = b.closest("[data-id]").dataset.id, a = b.dataset.a, body = {id, action: a};
     if (a === "ib_verify" && !confirm("Dah semak no. MT5 ini ada dalam portal partner/IB dan dah verify + deposit?")) return;
     if (a === "ib_reject"){ body.note = prompt("Sebab ditolak (dilihat pelanggan):", "Akaun tidak dijumpai bawah IB"); if (body.note === null) return; }
+    if (a === "set_plan"){ const v = prompt("Pelan: taip scalper, swing atau both", "both"); if (v === null) return; body.plan = v.trim().toLowerCase(); }
     if (a === "extend"){ const v = prompt("Tambah berapa hari? (negatif untuk tolak)", "30"); if (v === null) return; body.days = Number(v); }
     if (a === "block" && !confirm("Sekat pelanggan ini? Semua sesi dilog keluar.")) return;
     if (a === "reset_pw"){ body.password = prompt("Kata laluan baru (min 8 aksara). Beritahu pelanggan melalui WhatsApp:"); if (!body.password) return; }
@@ -483,7 +529,7 @@ async function loadPays(){
   $("pList").innerHTML = list.length ? list.map((p) => `<div class="u" data-id="${p.id}">
     <div class="row between"><b>${esc(p.name)}</b><b class="num">${p.amount.toFixed(2)}</b></div>
     <div class="k">${esc(p.email)} · ${esc(p.phone)}</div>
-    <div class="k">${p.months} bulan · ${p.ib?"harga IB":"harga penuh"} · ruj: <b>${esc(p.ref||"-")}</b> · ${dts(p.ts)}</div>
+    <div class="k"><b>${PLN[p.plan]||"Scalper"}</b> · ${p.months} bulan · ${p.ib?"harga IB":"harga penuh"} · ruj: <b>${esc(p.ref||"-")}</b> · ${dts(p.ts)}</div>
     ${p.note?`<div class="k">Nota: ${esc(p.note)}</div>`:""}
     <img class="rc" loading="lazy" src="/api/admin/receipt?id=${p.id}" alt="resit">
     ${p.status==="pending"?`<div class="acts"><button class="ok" data-p="approve">Lulus (+${p.months*30} hari)</button><button class="no" data-p="reject">Tolak</button></div>`:""}

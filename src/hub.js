@@ -8,11 +8,15 @@ const DAY = 86400_000;
 const MY_OFFSET = 8 * 3600_000;          // statistik ikut hari Malaysia
 const MAX_SESSIONS = 2;                  // had peranti serentak setiap pelanggan (elak kongsi akaun)
 const CMD_TYPES = ["BUY", "SELL", "CLOSE_BUY", "CLOSE_SELL", "CLOSE_ALL", "PAUSE", "RESUME"];
+export const PRODUCTS = ["scalper", "swing"];
+export const PLANS = ["scalper", "swing", "both"];
 
 export const DEFAULT_SETTINGS = {
   brand: "WallStreet AI",
   currency: "RM",
-  price: 200,              // harga sebulan
+  price: 200,              // harga Scalper sebulan
+  priceSwing: 150,         // harga Swing sebulan
+  priceBoth: 300,          // harga Scalper + Swing sebulan
   ibDiscount: 60,          // % diskaun untuk pelanggan bawah IB
   ibBroker: "XM",          // broker untuk akaun bawah IB
   ibLink: "https://affs.click/dpLnA",   // link daftar bawah IB
@@ -49,6 +53,11 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id INTEGER, created INTEGER);
       CREATE TABLE IF NOT EXISTS push_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT);
     `);
+    // migrasi: pelan Scalper / Swing (pelanggan lama kekal dapat kedua-dua)
+    for (const q of ["ALTER TABLE users ADD COLUMN plan TEXT DEFAULT 'both'",
+                     "ALTER TABLE payments ADD COLUMN plan TEXT DEFAULT 'scalper'",
+                     "ALTER TABLE signals ADD COLUMN product TEXT DEFAULT 'scalper'",
+                     "ALTER TABLE signals ADD COLUMN note TEXT"]) { try { this.sql.exec(q); } catch {} }
   }
 
   // ------------------------------------------------------------ kv
@@ -64,9 +73,10 @@ export class Hub extends DurableObject {
     try { s = JSON.parse(this.get("settings") || "{}"); } catch {}
     return { ...DEFAULT_SETTINGS, ...s };
   }
-  priceFor(ib) {
+  priceFor(ib, plan = "scalper") {
     const s = this.settings();
-    return Math.round(s.price * (ib ? 1 - s.ibDiscount / 100 : 1) * 100) / 100;
+    const base = plan === "swing" ? s.priceSwing : plan === "both" ? s.priceBoth : s.price;
+    return Math.round(base * (ib ? 1 - s.ibDiscount / 100 : 1) * 100) / 100;
   }
   setOrigin(origin) {
     if (origin && this.get("origin") !== origin) this.put("origin", origin);
@@ -133,12 +143,13 @@ export class Hub extends DurableObject {
         (SELECT COUNT(*) FROM payments WHERE status = 'pending') AS pay,
         (SELECT COUNT(*) FROM users WHERE ib_status = 'pending') AS ib`, now).one();
     return { now, online: now - lastSeen < ONLINE_MS, lastSeen, status: this.status(), events, cmds, counts,
-             signal: this.runningSignal(), stats: this.stats() };
+             signal: this.runningSignal("scalper"), swing: this.runningSignal("swing"), stats: this.stats("scalper"),
+             statsSwing: this.stats("swing") };
   }
 
   // ------------------------------------------------------------ penjejak isyarat (ikut cara EA keluar)
-  runningSignal() {
-    const s = this.sql.exec("SELECT * FROM signals WHERE state = 'running' ORDER BY id DESC LIMIT 1").toArray()[0];
+  runningSignal(product = "scalper") {
+    const s = this.sql.exec("SELECT * FROM signals WHERE state = 'running' AND product = ? ORDER BY id DESC LIMIT 1", product).toArray()[0];
     return s ? this.pubSignal(s) : null;
   }
 
@@ -151,12 +162,13 @@ export class Hub extends DurableObject {
       tp1: px(s.tp1p), tp2: px(s.tp2p), tp1p: s.tp1p, tp2p: s.tp2p, slp: r1(s.slp), state: s.state,
       tp1Hit: !!s.tp1_hit, counter: !!s.counter, cur: r1(s.cur), peak: r1(s.peak),
       result: s.result === null ? null : r1(s.result), outcome: s.outcome, closedTs: s.closed_ts, info,
+      product: s.product || "scalper", note: s.note || "", trail: s.td > 0 || s.tda > 0,
     };
   }
 
   onSignal(e, st, now) {
     const d = e.data, dir = Number(e.dir);
-    const run = this.sql.exec("SELECT * FROM signals WHERE state = 'running' ORDER BY id DESC LIMIT 1").toArray()[0];
+    const run = this.sql.exec("SELECT * FROM signals WHERE state = 'running' AND product = 'scalper' ORDER BY id DESC LIMIT 1").toArray()[0];
     if (run) {
       if (run.dir === dir) return;   // searah: EA tak buka basket baru
       // berlawanan: EA ketatkan SL basket ke x ATR dari harga semasa (mod counter)
@@ -166,7 +178,7 @@ export class Hub extends DurableObject {
         this.sql.exec("UPDATE signals SET slp = ?, counter = 1 WHERE id = ?", cand, run.id);
         const s = this.pubSignal({ ...run, slp: cand });
         this.notify(`${s.sym} ${run.dir > 0 ? "BUY" : "SELL"}: SL diketatkan`,
-          `Isyarat berlawanan muncul. SL baru ${s.sl.toFixed(2)}`, "sig" + run.id);
+          `Isyarat berlawanan muncul. SL baru ${s.sl.toFixed(2)}`, "sig" + run.id, "scalper");
       }
       return;
     }
@@ -183,24 +195,71 @@ export class Hub extends DurableObject {
     const s = this.pubSignal(this.sql.exec("SELECT * FROM signals WHERE id = ?", id).one());
     const dg = st.dg || 2;
     this.notify(`${dir > 0 ? "🟢 BUY" : "🔴 SELL"} ${s.sym} @ ${entry.toFixed(dg)}`,
-      `SL ${s.sl.toFixed(dg)} · TP1 ${s.tp1.toFixed(dg)} · TP2 ${s.tp2.toFixed(dg)}`, "sig" + id);
+      `SL ${s.sl.toFixed(dg)} · TP1 ${s.tp1.toFixed(dg)} · TP2 ${s.tp2.toFixed(dg)}`, "sig" + id, "scalper");
+  }
+
+  // isyarat Swing dimasukkan admin (harga dijejak guna suapan harga EA)
+  adminAddSwing({ dir, entry, sl, tp1, tp2, note }) {
+    dir = Number(dir) > 0 ? 1 : -1;
+    entry = Number(entry); sl = Number(sl); tp1 = Number(tp1); tp2 = Number(tp2);
+    if (![entry, sl, tp1, tp2].every((x) => x > 0)) return { error: "Isi Entry, SL, TP1 dan TP2" };
+    const ok = dir > 0 ? sl < entry && entry < tp1 && tp1 < tp2 : sl > entry && entry > tp1 && tp1 > tp2;
+    if (!ok) return { error: dir > 0 ? "BUY: mesti SL < Entry < TP1 < TP2" : "SELL: mesti SL > Entry > TP1 > TP2" };
+    if (this.sql.exec("SELECT COUNT(*) AS n FROM signals WHERE state = 'running' AND product = 'swing'").one().n)
+      return { error: "Masih ada isyarat Swing berjalan. Tutup dulu." };
+    const st = this.status() || {}, pip = 0.1, dg = st.dg || 2, sym = String(st.sym || "XAUUSD");
+    const pp = (x) => (x - entry) * dir / pip;
+    const id = this.sql.exec(`INSERT INTO signals (ts, sym, dir, entry, pip, atr, sl0, slp, tp1p, tp2p, td, tda, cnt, tmax, info, state, product, note, cur, peak)
+      VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 0, 0, 0, 0, '{}', 'running', 'swing', ?, 0, 0) RETURNING id`,
+      Date.now(), sym, dir, entry, pip, sl, pp(sl), pp(tp1), pp(tp2), String(note || "").slice(0, 200)).one().id;
+    this.notify(`${dir > 0 ? "🟢 BUY" : "🔴 SELL"} SWING ${sym} @ ${entry.toFixed(dg)}`,
+      `SL ${sl.toFixed(dg)} · TP1 ${tp1.toFixed(dg)} · TP2 ${tp2.toFixed(dg)}`, "sig" + id, "swing");
+    return { ok: true, id };
+  }
+
+  // tutup isyarat sekarang pada harga semasa (ambil untung awal / cut loss)
+  adminCloseSignal({ id }) {
+    const s = this.sql.exec("SELECT * FROM signals WHERE id = ? AND state = 'running'", Number(id)).toArray()[0];
+    if (!s) return { error: "Isyarat tiada / sudah ditutup" };
+    const st = this.status();
+    const price = st ? (s.dir > 0 ? st.bid : st.ask) : 0;
+    const pips = price > 0 ? (price - s.entry) * s.dir / s.pip : s.cur;
+    this.closeSignal(s, pips, Math.max(s.peak, pips), s.slp, s.tp1_hit, "EXIT", pips, Date.now());
+    return { ok: true, result: r1(pips) };
+  }
+
+  closeSignal(s, pips, peak, slp, tp1, outcome, result, now) {
+    this.sql.exec("UPDATE signals SET state = 'closed', cur = ?, peak = ?, slp = ?, tp1_hit = ?, result = ?, outcome = ?, closed_ts = ? WHERE id = ?",
+      pips, peak, slp, tp1, result, outcome, now, s.id);
+    const name = `${s.product === "swing" ? "SWING " : ""}${s.sym} ${s.dir > 0 ? "BUY" : "SELL"}`;
+    const lbl = outcome === "EXIT" ? (result > 0.5 ? "💰 Ambil untung" : result < -0.5 ? "✂️ Cut loss" : "➖ Tutup")
+      : { TP2: "🏆 TP2", TP1: "💰 Ambil untung", BE: "➖ Break-even", SL: "❌ Cut loss (SL)", TIME: "⏱ Tutup ikut masa" }[outcome];
+    this.notify(`${lbl} ${name} ${result >= 0 ? "+" : ""}${r1(result)} pip`,
+      outcome === "EXIT" ? "Admin tutup isyarat ini sekarang. Tutup posisi anda." : "Isyarat ditutup. Tunggu setup seterusnya.",
+      "sig" + s.id, s.product || "scalper");
   }
 
   trackSignal(st, now) {
-    const s = this.sql.exec("SELECT * FROM signals WHERE state = 'running' ORDER BY id DESC LIMIT 1").toArray()[0];
-    if (!s || !(st.bid > 0) || !(st.ask > 0)) return;
+    if (!(st.bid > 0) || !(st.ask > 0)) return;
+    for (const s of this.sql.exec("SELECT * FROM signals WHERE state = 'running'").toArray()) this.trackOne(s, st, now);
+  }
+
+  trackOne(s, st, now) {
+    const trail = s.td > 0 || s.tda > 0;
     const price = s.dir > 0 ? st.bid : st.ask;
     const pips = (price - s.entry) * s.dir / s.pip;
     let peak = Math.max(s.peak, pips), slp = s.slp, tp1 = s.tp1_hit;
-    const name = `${s.sym} ${s.dir > 0 ? "BUY" : "SELL"}`;
+    const name = `${s.product === "swing" ? "SWING " : ""}${s.sym} ${s.dir > 0 ? "BUY" : "SELL"}`;
 
     if (!tp1 && pips >= s.tp1p) {
       tp1 = 1;
-      this.notify(`✅ TP1 ${name} +${r1(s.tp1p)} pip`, "Trailing aktif - SL ikut harga (kunci untung).", "sig" + s.id);
+      this.notify(`✅ TP1 ${name} +${r1(s.tp1p)} pip`,
+        trail ? "Ambil sebahagian untung. Trailing aktif - SL ikut harga." : "Ambil sebahagian untung. Alihkan SL ke Entry (BE).",
+        "sig" + s.id, s.product || "scalper");
     }
     if (tp1) {
-      const dist = Math.max(s.td, s.tda * s.atr / s.pip);
-      slp = Math.max(slp, pips - dist);
+      if (trail) slp = Math.max(slp, pips - Math.max(s.td, s.tda * s.atr / s.pip));
+      else slp = Math.max(slp, 0);
     }
 
     let outcome = null, result = null;
@@ -210,22 +269,18 @@ export class Hub extends DurableObject {
       outcome = result > 0.5 ? "TP1" : result >= -0.5 ? "BE" : "SL";
     }
     else if (s.tmax > 0 && now - s.ts >= s.tmax * 60_000) { outcome = "TIME"; result = pips; }
-    else if (st.sch && String(st.sch).startsWith("TUTUP")) { outcome = "TIME"; result = pips; }
+    else if (s.product !== "swing" && st.sch && String(st.sch).startsWith("TUTUP")) { outcome = "TIME"; result = pips; }
 
-    if (outcome) {
-      this.sql.exec("UPDATE signals SET state = 'closed', cur = ?, peak = ?, slp = ?, tp1_hit = ?, result = ?, outcome = ?, closed_ts = ? WHERE id = ?",
-        pips, peak, slp, tp1, result, outcome, now, s.id);
-      const lbl = { TP2: "🏆 TP2", TP1: "✅ Tutup untung", BE: "➖ Break-even", SL: "❌ SL", TIME: "⏱ Tutup ikut masa" }[outcome];
-      this.notify(`${lbl} ${name} ${result >= 0 ? "+" : ""}${r1(result)} pip`, "Isyarat ditutup. Tunggu setup seterusnya.", "sig" + s.id);
-    } else {
+    if (outcome) this.closeSignal(s, pips, peak, slp, tp1, outcome, result, now);
+    else {
       this.sql.exec("UPDATE signals SET cur = ?, peak = ?, slp = ?, tp1_hit = ? WHERE id = ?", pips, peak, slp, tp1, s.id);
     }
   }
 
-  stats() {
+  stats(product = "scalper") {
     const now = Date.now(), today = myDay(now);
     const from = (today - 6) * DAY - MY_OFFSET;
-    const rows = this.sql.exec("SELECT result, outcome, closed_ts FROM signals WHERE state = 'closed' AND closed_ts >= ?", from).toArray();
+    const rows = this.sql.exec("SELECT result, outcome, closed_ts FROM signals WHERE state = 'closed' AND product = ? AND closed_ts >= ?", product, from).toArray();
     const days = [];
     for (let i = 6; i >= 0; i--) days.push({ day: today - i, pips: 0, n: 0 });
     const t = { pips: 0, n: 0, win: 0, loss: 0, be: 0, tp1: 0, tp2: 0, sl: 0, time: 0 };
@@ -239,31 +294,40 @@ export class Hub extends DurableObject {
       else if (r.outcome === "SL") t.sl++; else t.time++;
     }
     const all = this.sql.exec(`SELECT COUNT(*) AS n, SUM(CASE WHEN result > 0.5 THEN 1 ELSE 0 END) AS w,
-      SUM(CASE WHEN result < -0.5 THEN 1 ELSE 0 END) AS l, SUM(result) AS p FROM signals WHERE state = 'closed' AND closed_ts >= ?`, from).one();
+      SUM(CASE WHEN result < -0.5 THEN 1 ELSE 0 END) AS l, SUM(result) AS p, AVG(closed_ts - ts) AS d
+      FROM signals WHERE state = 'closed' AND product = ? AND closed_ts >= ?`, product, from).one();
     return {
       today: { ...t, pips: r1(t.pips), winRate: t.win + t.loss ? Math.round(t.win / (t.win + t.loss) * 100) : null },
       days: days.map((x) => ({ date: new Date(x.day * DAY).toISOString().slice(0, 10), pips: r1(x.pips), n: x.n })),
-      week: { pips: r1(all.p || 0), n: all.n, winRate: all.w + all.l ? Math.round(all.w / (all.w + all.l) * 100) : null },
+      week: { pips: r1(all.p || 0), n: all.n, winRate: all.w + all.l ? Math.round(all.w / (all.w + all.l) * 100) : null,
+              avgMin: all.d ? Math.round(all.d / 60000) : null },
     };
   }
 
-  recentSignals(n = 15) {
-    return this.sql.exec("SELECT * FROM signals WHERE state = 'closed' ORDER BY id DESC LIMIT ?", n).toArray().map((s) => this.pubSignal(s));
+  recentSignals(n = 15, product = "scalper") {
+    return this.sql.exec("SELECT * FROM signals WHERE state = 'closed' AND product = ? ORDER BY id DESC LIMIT ?", product, n).toArray().map((s) => this.pubSignal(s));
+  }
+
+  // data awam (tanpa harga entry isyarat yang sedang berjalan)
+  publicProduct(product) {
+    const run = this.runningSignal(product);
+    return { stats: this.stats(product), running: run ? { ts: run.ts, sym: run.sym } : null,
+             recent: this.recentSignals(10, product).map((s) => ({ id: s.id, ts: s.ts, sym: s.sym, dir: s.dir, result: s.result, outcome: s.outcome })) };
   }
 
   publicData() {
-    const st = this.status(), run = this.runningSignal();
+    const st = this.status();
     return {
-      settings: this.publicSettings(), stats: this.stats(),
-      running: run ? { sym: run.sym, ts: run.ts } : null,
-      recent: this.recentSignals(10).map((s) => ({ id: s.id, ts: s.ts, sym: s.sym, dir: s.dir, result: s.result, outcome: s.outcome })),
+      settings: this.publicSettings(), scalper: this.publicProduct("scalper"), swing: this.publicProduct("swing"),
       online: Date.now() - Number(this.get("last_seen") || 0) < ONLINE_MS, sym: st ? st.sym : null,
     };
   }
 
   publicSettings() {
     const s = this.settings();
-    return { brand: s.brand, currency: s.currency, price: this.priceFor(false), priceIb: this.priceFor(true),
+    const plans = {};
+    for (const p of PLANS) plans[p] = { full: this.priceFor(false, p), ib: this.priceFor(true, p) };
+    return { brand: s.brand, currency: s.currency, price: this.priceFor(false), priceIb: this.priceFor(true), plans,
              ibDiscount: s.ibDiscount, ibLink: s.ibLink, ibBroker: s.ibBroker, ibCode: s.ibCode, bank: s.bank, contact: s.contact, whatsapp: s.whatsapp };
   }
 
@@ -320,13 +384,15 @@ export class Hub extends DurableObject {
   }
 
   isActive(u) { return !!u && !u.blocked && u.plan_until > Date.now(); }
+  canSee(u, product) { return this.isActive(u) && (u.plan === "both" || u.plan === product); }
 
   async me(token) {
     const u = await this.userFromToken(token);
     if (!u) return null;
-    const pays = this.sql.exec("SELECT id, ts, months, amount, ib, ref, status, note FROM payments WHERE user_id = ? ORDER BY id DESC LIMIT 10", u.id).toArray();
+    const pays = this.sql.exec("SELECT id, ts, months, amount, ib, ref, status, note, plan FROM payments WHERE user_id = ? ORDER BY id DESC LIMIT 10", u.id).toArray();
     return {
-      user: { name: u.name, email: u.email, phone: u.phone, planUntil: u.plan_until, active: this.isActive(u),
+      user: { name: u.name, email: u.email, phone: u.phone, planUntil: u.plan_until, active: this.isActive(u), plan: u.plan,
+              access: { scalper: this.canSee(u, "scalper"), swing: this.canSee(u, "swing") },
               ibStatus: u.ib_status, mt5: u.mt5, ibNote: u.ib_note },
       settings: this.publicSettings(), payments: pays,
       push: this.sql.exec("SELECT COUNT(*) AS n FROM push_subs WHERE user_id = ?", u.id).one().n,
@@ -336,9 +402,12 @@ export class Hub extends DurableObject {
   async userSignals(token) {
     const u = await this.userFromToken(token);
     if (!u) return { status: 401 };
-    if (!this.isActive(u)) return { status: 402 };
-    const st = this.status();
-    return { running: this.runningSignal(), recent: this.recentSignals(15), stats: this.stats(),
+    const st = this.status(), products = {};
+    for (const p of PRODUCTS) {
+      if (this.canSee(u, p)) products[p] = { access: true, running: this.runningSignal(p), recent: this.recentSignals(15, p), stats: this.stats(p) };
+      else products[p] = { access: false, ...this.publicProduct(p) };
+    }
+    return { products, active: this.isActive(u), plan: u.plan,
              price: st ? { bid: st.bid, ask: st.ask, dg: st.dg, sym: st.sym } : null,
              online: Date.now() - Number(this.get("last_seen") || 0) < ONLINE_MS, wm: `${u.name} · ${u.phone}` };
   }
@@ -353,7 +422,7 @@ export class Hub extends DurableObject {
     return { ok: true };
   }
 
-  async submitPayment(token, { months, ref, receipt }) {
+  async submitPayment(token, { months, ref, receipt, plan }) {
     const u = await this.userFromToken(token);
     if (!u) return { status: 401 };
     months = [1, 3, 6, 12].includes(Number(months)) ? Number(months) : 1;
@@ -361,10 +430,11 @@ export class Hub extends DurableObject {
     if (!/^data:image\/(jpeg|png|webp);base64,/.test(receipt) || receipt.length > 1_500_000) return { error: "Muat naik gambar resit (JPG/PNG)" };
     if (this.sql.exec("SELECT COUNT(*) AS n FROM payments WHERE user_id = ? AND status = 'pending'", u.id).one().n)
       return { error: "Bayaran sebelum ini masih menunggu semakan admin" };
+    plan = PLANS.includes(plan) ? plan : "scalper";
     const ib = u.ib_status === "verified" ? 1 : 0;
-    const amount = Math.round(this.priceFor(ib) * months * 100) / 100;
-    this.sql.exec("INSERT INTO payments (user_id, ts, months, amount, ib, ref, receipt, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')",
-      u.id, Date.now(), months, amount, ib, String(ref || "").slice(0, 80), receipt);
+    const amount = Math.round(this.priceFor(ib, plan) * months * 100) / 100;
+    this.sql.exec("INSERT INTO payments (user_id, ts, months, amount, ib, ref, receipt, status, plan) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
+      u.id, Date.now(), months, amount, ib, String(ref || "").slice(0, 80), receipt, plan);
     return { ok: true, amount };
   }
 
@@ -388,16 +458,20 @@ export class Hub extends DurableObject {
 
   async pushLatest(token) {
     const u = await this.userFromToken(token);
-    if (!this.isActive(u)) return { title: this.settings().brand, body: "Ada kemas kini isyarat. Buka app untuk lihat.", tag: "x" };
-    try { return JSON.parse(this.get("last_push") || "null") || { title: this.settings().brand, body: "Buka app", tag: "x" }; }
-    catch { return { title: this.settings().brand, body: "Buka app", tag: "x" }; }
+    const fallback = { title: this.settings().brand, body: "Ada kemas kini isyarat. Buka app untuk lihat.", tag: "x" };
+    let best = null;
+    for (const p of PRODUCTS) {
+      if (!this.canSee(u, p)) continue;
+      try { const m = JSON.parse(this.get("last_push_" + p) || "null"); if (m && (!best || m.ts > best.ts)) best = m; } catch {}
+    }
+    return best || fallback;
   }
 
   // simpan mesej terkini & beratur push (tanpa payload - service worker ambil mesej melalui /api/push/latest)
-  notify(title, body, tag) {
-    this.put("last_push", JSON.stringify({ title, body, tag, ts: Date.now() }));
+  notify(title, body, tag, product = "scalper") {
+    this.put("last_push_" + product, JSON.stringify({ title, body, tag, ts: Date.now() }));
     this.sql.exec(`INSERT INTO push_queue (endpoint) SELECT p.endpoint FROM push_subs p JOIN users u ON u.id = p.user_id
-                   WHERE u.plan_until > ? AND u.blocked = 0`, Date.now());
+                   WHERE u.plan_until > ? AND u.blocked = 0 AND (u.plan = 'both' OR u.plan = ?)`, Date.now(), product);
     this.ctx.storage.setAlarm(Date.now() + 200);
   }
 
@@ -424,7 +498,7 @@ export class Hub extends DurableObject {
   // ------------------------------------------------------------ admin
   adminUsers(q) {
     const now = Date.now(), like = "%" + String(q || "").trim().toLowerCase() + "%";
-    return this.sql.exec(`SELECT u.id, u.name, u.email, u.phone, u.created, u.plan_until, u.ib_status, u.mt5, u.ib_note, u.blocked,
+    return this.sql.exec(`SELECT u.id, u.name, u.email, u.phone, u.created, u.plan_until, u.plan, u.ib_status, u.mt5, u.ib_note, u.blocked,
         (SELECT COUNT(*) FROM payments p WHERE p.user_id = u.id AND p.status = 'pending') AS pend,
         (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id) AS sess
       FROM users u WHERE lower(u.name) LIKE ? OR u.email LIKE ? OR u.phone LIKE ? OR ifnull(u.mt5,'') LIKE ?
@@ -432,7 +506,7 @@ export class Hub extends DurableObject {
       .map((u) => ({ ...u, active: !u.blocked && u.plan_until > now }));
   }
 
-  async adminUser({ id, action, days, note, password }) {
+  async adminUser({ id, action, days, note, password, plan }) {
     id = Number(id);
     const u = this.sql.exec("SELECT * FROM users WHERE id = ?", id).toArray()[0];
     if (!u) return { error: "Pelanggan tiada" };
@@ -445,6 +519,9 @@ export class Hub extends DurableObject {
         if (!d || Math.abs(d) > 3660) return { error: "Bilangan hari tidak sah" };
         this.sql.exec("UPDATE users SET plan_until = ? WHERE id = ?", Math.max(now, u.plan_until) + d * DAY, id); break;
       }
+      case "set_plan":
+        if (!PLANS.includes(plan)) return { error: "Pelan tidak sah" };
+        this.sql.exec("UPDATE users SET plan = ? WHERE id = ?", plan, id); break;
       case "block": this.sql.exec("UPDATE users SET blocked = 1 WHERE id = ?", id); this.sql.exec("DELETE FROM sessions WHERE user_id = ?", id); break;
       case "unblock": this.sql.exec("UPDATE users SET blocked = 0 WHERE id = ?", id); break;
       case "logout_all": this.sql.exec("DELETE FROM sessions WHERE user_id = ?", id); break;
@@ -461,7 +538,7 @@ export class Hub extends DurableObject {
   }
 
   adminPayments(status) {
-    return this.sql.exec(`SELECT p.id, p.user_id, p.ts, p.months, p.amount, p.ib, p.ref, p.status, p.note, p.decided_ts,
+    return this.sql.exec(`SELECT p.id, p.user_id, p.ts, p.months, p.amount, p.ib, p.ref, p.status, p.note, p.decided_ts, p.plan,
         u.name, u.email, u.phone, u.ib_status FROM payments p JOIN users u ON u.id = p.user_id
       WHERE p.status = ? ORDER BY p.id DESC LIMIT 100`, status || "pending").toArray();
   }
@@ -477,7 +554,7 @@ export class Hub extends DurableObject {
     const now = Date.now();
     if (action === "approve") {
       const u = this.sql.exec("SELECT plan_until FROM users WHERE id = ?", p.user_id).one();
-      this.sql.exec("UPDATE users SET plan_until = ? WHERE id = ?", Math.max(now, u.plan_until) + p.months * 30 * DAY, p.user_id);
+      this.sql.exec("UPDATE users SET plan_until = ?, plan = ? WHERE id = ?", Math.max(now, u.plan_until) + p.months * 30 * DAY, p.plan || "scalper", p.user_id);
       this.sql.exec("UPDATE payments SET status = 'approved', decided_ts = ? WHERE id = ?", now, p.id);
     } else if (action === "reject") {
       this.sql.exec("UPDATE payments SET status = 'rejected', note = ?, decided_ts = ? WHERE id = ?", String(note || "").slice(0, 200), now, p.id);
@@ -489,7 +566,7 @@ export class Hub extends DurableObject {
     const cur = this.settings(), out = { ...cur };
     for (const k of ["brand", "currency", "ibBroker", "ibLink", "ibCode", "bank", "contact"]) if (k in s) out[k] = String(s[k] || "").slice(0, 1000);
     if ("whatsapp" in s) out.whatsapp = String(s.whatsapp || "").replace(/\D/g, "").replace(/^0/, "60").slice(0, 15);
-    if ("price" in s && Number(s.price) >= 0) out.price = Number(s.price);
+    for (const k of ["price", "priceSwing", "priceBoth"]) if (k in s && String(s[k]) !== "" && Number(s[k]) >= 0) out[k] = Number(s[k]);
     if ("ibDiscount" in s && Number(s.ibDiscount) >= 0 && Number(s.ibDiscount) <= 100) out.ibDiscount = Number(s.ibDiscount);
     if (out.ibLink && !/^https:\/\//.test(out.ibLink)) return { error: "Link IB mesti bermula dengan https://" };
     this.put("settings", JSON.stringify(out));

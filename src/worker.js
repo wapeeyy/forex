@@ -5,6 +5,16 @@
 import APP from "./app.html";
 import ADMIN from "./admin.html";
 import ICON from "./icon.png";
+import SND_SIGNAL from "./snd/signal.m4a";
+import SND_TP from "./snd/tp.m4a";
+import SND_PROFIT from "./snd/profit.m4a";
+import SND_SL from "./snd/sl.m4a";
+import F300 from "./font/inter-300.woff2";
+import F400 from "./font/inter-400.woff2";
+import F500 from "./font/inter-500.woff2";
+import F600 from "./font/inter-600.woff2";
+const SOUNDS = { signal: SND_SIGNAL, tp: SND_TP, profit: SND_PROFIT, sl: SND_SL };
+const FONTS = { 300: F300, 400: F400, 500: F500, 600: F600 };
 import { safeEqual, hmac } from "./lib.js";
 export { Hub } from "./hub.js";
 
@@ -78,11 +88,15 @@ export default {
       if (path === "/") { await hub.setOrigin(url.origin); return html(APP); }
       if (path === "/admin") return html(ADMIN);
       if (path === "/sw.js") return new Response(SW, { headers: { "content-type": "text/javascript", ...HDR } });
+      let m = path.match(/^\/snd\/(signal|tp|profit|sl)\.m4a$/);
+      if (m) return new Response(SOUNDS[m[1]], { headers: { "content-type": "audio/mp4", "cache-control": "public, max-age=86400" } });
+      m = path.match(/^\/font\/inter-(300|400|500|600)\.woff2$/);
+      if (m) return new Response(FONTS[m[1]], { headers: { "content-type": "font/woff2", "cache-control": "public, max-age=604800" } });
       if (path === "/icon.png") return new Response(ICON, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
       if (path === "/manifest.json") {
         const s = (await hub.publicData()).settings;
-        return json({ name: s.brand, short_name: s.brand, start_url: "/", display: "standalone", background_color: "#070b16",
-          theme_color: "#070b16", icons: [{ src: "/icon.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }] });
+        return json({ name: s.brand, short_name: s.brand, start_url: "/", display: "standalone", background_color: "#ffffff",
+          theme_color: "#ffffff", icons: [{ src: "/icon.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }] });
       }
     }
 
@@ -174,6 +188,8 @@ export default {
         const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
         return new Response(bin, { headers: { "content-type": m[1], ...HDR } });
       }
+      if (r === "swing" && method === "POST") { const x = await hub.adminAddSwing(await body(req)); return json(x, x.error ? 400 : 200); }
+      if (r === "close" && method === "POST") { const x = await hub.adminCloseSignal(await body(req)); return json(x, x.error ? 400 : 200); }
       if (r === "settings" && method === "GET") return json(await hub.settings());
       if (r === "settings" && method === "POST") { const x = await hub.saveSettings(await body(req)); return json(x, x.error ? 400 : 200); }
     }
