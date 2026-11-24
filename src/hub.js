@@ -12,7 +12,7 @@ const CMD_TYPES = ["BUY", "SELL", "CLOSE_BUY", "CLOSE_SELL", "CLOSE_ALL", "PAUSE
 export const DEFAULT_SETTINGS = {
   brand: "WallStreet AI",
   currency: "RM",
-  price: 100,              // harga sebulan
+  price: 200,              // harga sebulan
   ibDiscount: 60,          // % diskaun untuk pelanggan bawah IB
   ibBroker: "XM",          // broker untuk akaun bawah IB
   ibLink: "https://affs.click/dpLnA",   // link daftar bawah IB
