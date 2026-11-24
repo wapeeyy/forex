@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0e14">
 <meta name="robots" content="noindex">
-<title>Panel Forex</title>
+<title>Admin Panel</title>
 <style>
 :root{
   --bg:#0b0e14;--card:#141a24;--card2:#1b2230;--line:#262f40;--text:#e8edf5;--mute:#8b96a8;
@@ -84,6 +84,18 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);
   padding:10px 14px;border-radius:12px;z-index:30;max-width:calc(100% - 32px);font-size:14px}
 
+/* tabs admin */
+.atabs{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 14px;padding:0 16px}
+.atabs button{padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:14px;white-space:nowrap}
+.atabs button.on{background:var(--text);color:var(--bg);font-weight:700}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--sell);color:#fff;font-size:11px;font-weight:800;margin-left:4px;text-align:center}
+.u{padding:12px 0;border-bottom:1px solid var(--line)}.u:last-child{border:0}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.acts button{padding:7px 10px;font-size:13px;border-radius:10px;background:var(--card2);border:1px solid var(--line)}
+.acts .ok{background:var(--buy);color:#04120a;border:0}.acts .no{color:var(--sell);border-color:var(--sell)}
+.rc{width:100%;max-height:420px;object-fit:contain;border-radius:10px;background:#000;margin-top:8px}
+label{display:block;font-size:13px;color:var(--mute);margin:12px 0 6px}
+textarea{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%;min-height:90px}
 /* login */
 .login{min-height:80vh;display:flex;flex-direction:column;justify-content:center;gap:14px}
 input{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;width:100%}
@@ -94,8 +106,8 @@ input{font:inherit;color:var(--text);background:var(--card);border:1px solid var
 
 <!-- LOGIN -->
 <section id="login" class="login hidden">
-  <div class="sym">Panel Forex</div>
-  <p class="mute">Masukkan kata laluan panel.</p>
+  <div class="sym">Admin Panel</div>
+  <p class="mute">Masukkan kata laluan admin (PANEL_PASSWORD).</p>
   <form id="loginForm" class="row" style="flex-direction:column;gap:10px">
     <input id="pw" type="password" autocomplete="current-password" placeholder="Kata laluan" required>
     <button class="btn b-buy" type="submit">Masuk</button>
@@ -105,6 +117,36 @@ input{font:inherit;color:var(--text);background:var(--card);border:1px solid var
 
 <!-- APP -->
 <main id="app" class="hidden">
+  <nav class="atabs">
+    <button data-at="panel" class="on">Panel EA</button>
+    <button data-at="users">Pelanggan<span id="bUsers" class="badge hidden"></span></button>
+    <button data-at="pays">Bayaran<span id="bPays" class="badge hidden"></span></button>
+    <button data-at="set">Tetapan</button>
+  </nav>
+  <div id="t-users" class="hidden">
+    <div class="card num" id="uCounts" style="margin-bottom:10px"></div>
+    <input id="uq" placeholder="Cari nama / emel / telefon / no. MT5">
+    <div class="card" style="margin-top:10px"><div id="uList"></div></div>
+  </div>
+  <div id="t-pays" class="hidden">
+    <div class="row" style="gap:6px;margin-bottom:10px">
+      <button class="pill" data-ps="pending">Menunggu</button><button class="pill" data-ps="approved">Lulus</button><button class="pill" data-ps="rejected">Ditolak</button>
+    </div>
+    <div class="card"><div id="pList"></div></div>
+  </div>
+  <div id="t-set" class="hidden">
+    <form id="setForm" class="card">
+      <label>Nama jenama</label><input name="brand">
+      <div class="grid2"><div><label>Mata wang</label><input name="currency"></div><div><label>Harga sebulan</label><input name="price" type="number" step="0.01" min="0"></div></div>
+      <label>Diskaun IB (%)</label><input name="ibDiscount" type="number" min="0" max="100">
+      <label>Link IB Vantage (https://...)</label><input name="ibLink" placeholder="https://...">
+      <label>Maklumat bayaran (bank / DuitNow)</label><textarea name="bank" placeholder="Maybank 1234 5678 9012&#10;Nama: ...&#10;DuitNow: 01x-xxxxxxx"></textarea>
+      <label>Hubungi admin (WhatsApp / Telegram)</label><input name="contact">
+      <button class="btn b-buy" style="margin-top:14px" type="submit">Simpan</button>
+      <p class="k" style="margin-top:10px">Website pelanggan: <a id="custUrl" style="color:var(--blue)"></a></p>
+    </form>
+  </div>
+  <div id="t-panel">
   <div class="top">
     <div>
       <div class="row"><span id="dot" class="dot"></span><span id="sym" class="sym">-</span></div>
@@ -146,8 +188,12 @@ input{font:inherit;color:var(--text);background:var(--card);border:1px solid var
     <ul id="cmds" class="feed" style="margin-top:8px"></ul>
   </div>
 
+  <h2>Isyarat pelanggan (dijejak)</h2>
+  <div class="card num" id="trk"></div>
+
   <h2>Aktiviti</h2>
   <div class="card"><ul id="feed" class="feed"><li class="mute">Belum ada aktiviti.</li></ul></div>
+  </div>
 </main>
 
 <div id="actions" class="actions hidden">
@@ -206,7 +252,7 @@ function toast(msg, ms=3000){ const t = $("toast"); t.textContent = msg; t.class
 
 async function api(path, opt={}){
   const r = await fetch(path, {credentials:"same-origin", ...opt, headers:{"content-type":"application/json", ...(opt.headers||{})}});
-  if (r.status === 401 && path !== "/api/login"){ showLogin(); throw new Error("login"); }
+  if (r.status === 401 && path !== "/api/admin/login"){ showLogin(); throw new Error("login"); }
   let data = {}; try { data = await r.json(); } catch {}
   if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
   return data;
@@ -217,13 +263,13 @@ function showApp(){ $("login").classList.add("hidden"); $("app").classList.remov
 
 $("loginForm").onsubmit = async (e) => {
   e.preventDefault(); $("loginErr").textContent = "";
-  try { await api("/api/login", {method:"POST", body: JSON.stringify({password: $("pw").value})}); $("pw").value = ""; firstLoad = true; lastEvent = 0; events = []; showApp(); }
+  try { await api("/api/admin/login", {method:"POST", body: JSON.stringify({password: $("pw").value})}); $("pw").value = ""; firstLoad = true; lastEvent = 0; events = []; showApp(); }
   catch (err) { $("loginErr").textContent = err.message; }
 };
 
 async function poll(){
   try {
-    const d = await api("/api/state?since=" + lastEvent);
+    const d = await api("/api/admin/state?since=" + lastEvent);
     online = d.online; st = d.status;
     if (d.events.length){
       const fresh = d.events.slice().reverse();
@@ -246,6 +292,7 @@ function render(d){
   ["buyBtn","sellBtn"].forEach(id => { $(id).disabled = !d.online || open; $(id).title = open ? "Basket sudah terbuka" : ""; });
   renderCmds(d.cmds);
   renderFeed();
+  renderAdmin(d);
   if (!st) return;
   const dg = digits();
   $("sym").textContent = st.sym || "-";
@@ -363,7 +410,7 @@ function ask(type){
 $("cNo").onclick = () => { $("confirm").classList.add("hidden"); pending = null; };
 $("cYes").onclick = async () => {
   const type = pending; $("confirm").classList.add("hidden"); pending = null; if (!type) return;
-  try { await api("/api/cmd", {method:"POST", body: JSON.stringify({type})}); toast("Arahan dihantar ke EA: " + CMD_LABEL[type]); clearTimeout(timer); poll(); }
+  try { await api("/api/admin/cmd", {method:"POST", body: JSON.stringify({type})}); toast("Arahan dihantar ke EA: " + CMD_LABEL[type]); clearTimeout(timer); poll(); }
   catch (e) { toast(e.message, 5000); }
 };
 $("buyBtn").onclick = () => ask("BUY");
@@ -381,7 +428,77 @@ $("notifBtn").onclick = async () => {
   const p = await Notification.requestPermission(); toast(p === "granted" ? "Notifikasi dibenarkan" : "Notifikasi ditolak");
 };
 $("closeAllBtn").onclick = () => { $("menu").classList.add("hidden"); ask("CLOSE_ALL"); };
-$("logoutBtn").onclick = async () => { $("menu").classList.add("hidden"); try { await api("/api/logout", {method:"POST", body:"{}"}); } catch {} showLogin(); };
+$("logoutBtn").onclick = async () => { $("menu").classList.add("hidden"); try { await api("/api/admin/logout", {method:"POST", body:"{}"}); } catch {} showLogin(); };
+
+// ---- admin: tab, pelanggan, bayaran, tetapan
+let atab = "panel", pstat = "pending";
+const dts = (ts) => ts ? new Date(ts).toLocaleString("en-GB", {day:"2-digit",month:"short",year:"2-digit",hour:"2-digit",minute:"2-digit"}) : "-";
+document.querySelectorAll("[data-at]").forEach((b) => b.onclick = () => {
+  atab = b.dataset.at; document.querySelectorAll("[data-at]").forEach((x) => x.classList.toggle("on", x === b));
+  ["panel","users","pays","set"].forEach((t) => $("t-" + t).classList.toggle("hidden", t !== atab));
+  $("actions").classList.toggle("hidden", atab !== "panel");
+  if (atab === "users") loadUsers(); if (atab === "pays") loadPays(); if (atab === "set") loadSet();
+});
+function badge(id, n){ $(id).textContent = n; $(id).classList.toggle("hidden", !n); }
+function renderAdmin(d){
+  const c = d.counts || {}; badge("bUsers", c.ib); badge("bPays", c.pay);
+  $("uCounts").innerHTML = `Pelanggan: <b>${c.users||0}</b> · Aktif: <b class="up">${c.active||0}</b> · IB menunggu: <b>${c.ib||0}</b> · Bayaran menunggu: <b>${c.pay||0}</b>`;
+  const s = d.signal, t = d.stats && d.stats.today, dg = digits();
+  $("trk").innerHTML = (s ? `<b class="${s.dir>0?"up":"dn"}">${s.dir>0?"BUY":"SELL"} ${esc(s.sym)} @ ${fmt(s.entry,dg)}</b> · running <b>${sgn(s.cur,1)}</b> pip (peak ${sgn(s.peak,1)}) ${s.tp1Hit?"· TP1 ✓":""}
+     <div class="k">SL ${fmt(s.sl,dg)} · TP1 ${fmt(s.tp1,dg)} · TP2 ${fmt(s.tp2,dg)}</div>` : `<span class="mute">Tiada isyarat berjalan.</span>`) +
+    (t ? `<div class="k" style="margin-top:8px">Hari ini: ${sgn(t.pips,1)} pip · ${t.n} ditutup · win rate ${t.winRate==null?"-":t.winRate+"%"}</div>` : "");
+}
+async function act(path, body, okMsg){ try { await api(path, {method:"POST", body: JSON.stringify(body)}); toast(okMsg); return true; } catch (e) { toast(e.message, 5000); return false; } }
+let uqT = null; $("uq").oninput = () => { clearTimeout(uqT); uqT = setTimeout(loadUsers, 300); };
+const IBL = {none:"-", pending:"MENUNGGU", verified:"DISAHKAN", rejected:"DITOLAK"};
+async function loadUsers(){
+  const list = await api("/api/admin/users?q=" + encodeURIComponent($("uq").value));
+  $("uList").innerHTML = list.length ? list.map((u) => `<div class="u" data-id="${u.id}">
+    <div class="row between"><b>${esc(u.name)}</b><span class="tag ${u.active?"buy":"sell"}">${u.blocked?"DISEKAT":u.active?"AKTIF":"TIDAK AKTIF"}</span></div>
+    <div class="k">${esc(u.email)} · ${esc(u.phone)} · daftar ${dts(u.created)}</div>
+    <div class="k">Pelan sehingga: ${u.plan_until?dts(u.plan_until):"-"} · Peranti: ${u.sess} ${u.pend?`· <b style="color:var(--warn)">${u.pend} bayaran menunggu</b>`:""}</div>
+    <div class="k">IB: <b style="color:${u.ib_status==="pending"?"var(--warn)":u.ib_status==="verified"?"var(--buy)":"inherit"}">${IBL[u.ib_status]||u.ib_status}</b>${u.mt5?` · MT5 <b>${esc(u.mt5)}</b>`:""}</div>
+    <div class="acts">
+      ${u.ib_status==="pending"?`<button class="ok" data-a="ib_verify">Sahkan IB</button><button class="no" data-a="ib_reject">Tolak IB</button>`:""}
+      <button data-a="extend">+/- hari</button>
+      <button data-a="${u.blocked?"unblock":"block"}">${u.blocked?"Buka sekatan":"Sekat"}</button>
+      <button data-a="reset_pw">Reset kata laluan</button><button data-a="logout_all">Log keluar peranti</button>
+    </div></div>`).join("") : `<p class="mute">Tiada pelanggan.</p>`;
+  $("uList").querySelectorAll("[data-a]").forEach((b) => b.onclick = async () => {
+    const id = b.closest("[data-id]").dataset.id, a = b.dataset.a, body = {id, action: a};
+    if (a === "ib_verify" && !confirm("Dah semak no. MT5 ini ada dalam Vantage IB portal?")) return;
+    if (a === "ib_reject"){ body.note = prompt("Sebab ditolak (dilihat pelanggan):", "Akaun tidak dijumpai bawah IB"); if (body.note === null) return; }
+    if (a === "extend"){ const v = prompt("Tambah berapa hari? (negatif untuk tolak)", "30"); if (v === null) return; body.days = Number(v); }
+    if (a === "block" && !confirm("Sekat pelanggan ini? Semua sesi dilog keluar.")) return;
+    if (a === "reset_pw"){ body.password = prompt("Kata laluan baru (min 8 aksara). Beritahu pelanggan melalui WhatsApp:"); if (!body.password) return; }
+    if (await act("/api/admin/user", body, "Dikemas kini")) loadUsers();
+  });
+}
+document.querySelectorAll("[data-ps]").forEach((b) => b.onclick = () => { pstat = b.dataset.ps; loadPays(); });
+async function loadPays(){
+  document.querySelectorAll("[data-ps]").forEach((b) => b.style.outline = b.dataset.ps === pstat ? "2px solid var(--text)" : "");
+  const list = await api("/api/admin/payments?status=" + pstat);
+  $("pList").innerHTML = list.length ? list.map((p) => `<div class="u" data-id="${p.id}">
+    <div class="row between"><b>${esc(p.name)}</b><b class="num">${p.amount.toFixed(2)}</b></div>
+    <div class="k">${esc(p.email)} · ${esc(p.phone)}</div>
+    <div class="k">${p.months} bulan · ${p.ib?"harga IB":"harga penuh"} · ruj: <b>${esc(p.ref||"-")}</b> · ${dts(p.ts)}</div>
+    ${p.note?`<div class="k">Nota: ${esc(p.note)}</div>`:""}
+    <img class="rc" loading="lazy" src="/api/admin/receipt?id=${p.id}" alt="resit">
+    ${p.status==="pending"?`<div class="acts"><button class="ok" data-p="approve">Lulus (+${p.months*30} hari)</button><button class="no" data-p="reject">Tolak</button></div>`:""}
+  </div>`).join("") : `<p class="mute">Tiada.</p>`;
+  $("pList").querySelectorAll("[data-p]").forEach((b) => b.onclick = async () => {
+    const id = b.closest("[data-id]").dataset.id, action = b.dataset.p, body = {id, action};
+    if (action === "approve" && !confirm("Duit dah masuk akaun? Luluskan bayaran ini?")) return;
+    if (action === "reject"){ body.note = prompt("Sebab ditolak (dilihat pelanggan):", "Bayaran tidak diterima"); if (body.note === null) return; }
+    if (await act("/api/admin/payment", body, action === "approve" ? "Diluluskan - akses dibuka" : "Ditolak")) loadPays();
+  });
+}
+async function loadSet(){
+  const s = await api("/api/admin/settings"), f = $("setForm");
+  for (const k in s) if (f.elements[k]) f.elements[k].value = s[k];
+  $("custUrl").textContent = location.origin + "/"; $("custUrl").href = "/";
+}
+$("setForm").onsubmit = async (e) => { e.preventDefault(); await act("/api/admin/settings", Object.fromEntries(new FormData(e.target)), "Tetapan disimpan"); };
 
 // mula: cuba ambil state; 401 -> login
 showApp();

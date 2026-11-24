@@ -20,3 +20,9 @@ new_sqlite_classes = ["Hub"]
 # Rahsia (JANGAN tulis di sini). Set di Cloudflare: Settings > Variables and Secrets
 #   PANEL_PASSWORD  - kata laluan untuk login website
 #   EA_KEY          - kunci rahsia yang sama dimasukkan dalam input EA (WebKey)
+
+# Ikon app (PNG)
+[[rules]]
+type = "Data"
+globs = ["**/*.png"]
+fallthrough = true
