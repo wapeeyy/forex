@@ -1,6 +1,8 @@
 name = "forex"
 main = "src/worker.js"
 compatibility_date = "2025-09-01"
+# Jangan padam pemboleh ubah yang diset di dashboard Cloudflare setiap kali deploy
+keep_vars = true
 
 # Fail .html diimport sebagai teks (halaman panel)
 [[rules]]
