@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<meta name="robots" content="noindex">
+<title>Panel Forex</title>
+<style>
+:root{
+  --bg:#0b0e14;--card:#141a24;--card2:#1b2230;--line:#262f40;--text:#e8edf5;--mute:#8b96a8;
+  --buy:#22c55e;--buy-bg:rgba(34,197,94,.12);--sell:#ef4444;--sell-bg:rgba(239,68,68,.12);
+  --warn:#f5b301;--accent:#FFE14D;--blue:#3b82f6;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px);max-width:640px;margin:0 auto}
+.hidden{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+.mute{color:var(--mute)}
+.up{color:var(--buy)}.dn{color:var(--sell)}
+h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:600;margin:20px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.row{display:flex;align-items:center;gap:8px}
+.between{justify-content:space-between}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.k{font-size:12px;color:var(--mute)}
+.v{font-size:17px;font-weight:600}
+button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:12px}
+button:disabled{opacity:.45;cursor:not-allowed}
+
+/* header */
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.sym{font-size:22px;font-weight:800;letter-spacing:.02em}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--sell);display:inline-block}
+.dot.on{background:var(--buy);box-shadow:0 0 0 4px rgba(34,197,94,.18)}
+.pill{font-size:12px;padding:4px 10px;border-radius:999px;background:var(--card2);border:1px solid var(--line)}
+.price{display:flex;gap:16px;font-size:28px;font-weight:700}
+.price small{display:block;font-size:11px;font-weight:500;color:var(--mute);letter-spacing:.06em}
+
+/* trend chips */
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{font-size:12px;font-weight:600;padding:4px 9px;border-radius:8px;background:var(--card2)}
+.chip.up{background:var(--buy-bg)}.chip.dn{background:var(--sell-bg)}
+
+/* signal */
+.sig{border-radius:18px;padding:16px;border:1px solid var(--line);background:var(--card)}
+.sig.buy{background:var(--buy-bg);border-color:rgba(34,197,94,.45)}
+.sig.sell{background:var(--sell-bg);border-color:rgba(239,68,68,.45)}
+.sig .dir{font-size:30px;font-weight:900;letter-spacing:.04em}
+.sig.buy .dir{color:var(--buy)}.sig.sell .dir{color:var(--sell)}
+.lv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.lv>div{background:rgba(0,0,0,.25);border-radius:10px;padding:8px}
+.flash{animation:flash 1s ease-out 3}
+@keyframes flash{0%{box-shadow:0 0 0 0 rgba(255,225,77,.7)}100%{box-shadow:0 0 0 14px rgba(255,225,77,0)}}
+
+/* basket */
+.bk{border-left:4px solid var(--buy)}.bk.sell{border-left-color:var(--sell)}
+.bk + .bk{margin-top:10px}
+
+/* buttons */
+.btn{padding:14px;font-weight:700;font-size:15px;width:100%}
+.b-buy{background:var(--buy);color:#04120a}
+.b-sell{background:var(--sell);color:#fff}
+.b-ghost{background:var(--card2);border:1px solid var(--line)}
+.b-warn{background:transparent;border:1px solid var(--sell);color:var(--sell)}
+.actions{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(env(safe-area-inset-bottom) + 10px);
+  background:rgba(11,14,20,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line)}
+.actions .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* feed */
+.feed{list-style:none}
+.feed li{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.feed li:last-child{border:0}
+.feed time{color:var(--mute);font-size:12px;min-width:44px;padding-top:1px}
+.tag{font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--card2);margin-right:6px;letter-spacing:.04em}
+.tag.buy{background:var(--buy-bg);color:var(--buy)}.tag.sell{background:var(--sell-bg);color:var(--sell)}
+.tag.warn{color:var(--warn)}
+
+/* modal / toast */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:20px 20px 0 0;padding:20px 16px calc(env(safe-area-inset-bottom) + 16px);width:100%;max-width:640px}
+.sheet h3{font-size:20px;margin-bottom:6px}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);
+  padding:10px 14px;border-radius:12px;z-index:30;max-width:calc(100% - 32px);font-size:14px}
+
+/* login */
+.login{min-height:80vh;display:flex;flex-direction:column;justify-content:center;gap:14px}
+input{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;width:100%}
+.err{color:var(--sell);font-size:14px;min-height:20px}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="login" class="login hidden">
+  <div class="sym">Panel Forex</div>
+  <p class="mute">Masukkan kata laluan panel.</p>
+  <form id="loginForm" class="row" style="flex-direction:column;gap:10px">
+    <input id="pw" type="password" autocomplete="current-password" placeholder="Kata laluan" required>
+    <button class="btn b-buy" type="submit">Masuk</button>
+  </form>
+  <div id="loginErr" class="err"></div>
+</section>
+
+<!-- APP -->
+<main id="app" class="hidden">
+  <div class="top">
+    <div>
+      <div class="row"><span id="dot" class="dot"></span><span id="sym" class="sym">-</span></div>
+      <div id="online" class="k">menyambung...</div>
+    </div>
+    <div class="row">
+      <span id="sch" class="pill">-</span>
+      <button id="menuBtn" class="pill" aria-label="Tetapan">⚙︎</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="price num">
+      <div><small>BID</small><span id="bid">-</span></div>
+      <div><small>ASK</small><span id="ask">-</span></div>
+      <div style="margin-left:auto;text-align:right"><small>SPREAD</small><span id="spr" style="font-size:17px">-</span></div>
+    </div>
+    <div class="chips" id="trend"></div>
+    <div id="block" class="k" style="margin-top:10px"></div>
+  </div>
+
+  <h2>Isyarat</h2>
+  <div id="sigBox" class="sig"><span class="mute">Tiada isyarat aktif. EA sedang memantau.</span></div>
+
+  <h2>Basket</h2>
+  <div id="baskets"><div class="card mute">Tiada posisi terbuka.</div></div>
+
+  <h2>Akaun</h2>
+  <div class="card grid2 num">
+    <div><div class="k">Equity</div><div id="eq" class="v">-</div></div>
+    <div><div class="k">Balance</div><div id="bal" class="v">-</div></div>
+    <div><div class="k">P/L hari ini</div><div id="dpl" class="v">-</div></div>
+    <div><div class="k">Kitaran</div><div id="cyc" class="v">-</div></div>
+  </div>
+
+  <h2>Arahan</h2>
+  <div class="card">
+    <button id="pauseBtn" class="btn b-ghost">Jeda auto-entri</button>
+    <ul id="cmds" class="feed" style="margin-top:8px"></ul>
+  </div>
+
+  <h2>Aktiviti</h2>
+  <div class="card"><ul id="feed" class="feed"><li class="mute">Belum ada aktiviti.</li></ul></div>
+</main>
+
+<div id="actions" class="actions hidden">
+  <div class="in">
+    <button id="buyBtn" class="btn b-buy">BUY</button>
+    <button id="sellBtn" class="btn b-sell">SELL</button>
+  </div>
+</div>
+
+<!-- confirm sheet -->
+<div id="confirm" class="modal hidden">
+  <div class="sheet">
+    <h3 id="cTitle">Sahkan</h3>
+    <p id="cText" class="mute" style="margin-bottom:16px"></p>
+    <div class="grid2">
+      <button id="cNo" class="btn b-ghost">Batal</button>
+      <button id="cYes" class="btn b-buy">Ya</button>
+    </div>
+  </div>
+</div>
+
+<!-- menu sheet -->
+<div id="menu" class="modal hidden">
+  <div class="sheet">
+    <h3>Tetapan</h3>
+    <div style="display:grid;gap:10px;margin-top:12px">
+      <button id="soundBtn" class="btn b-ghost">Bunyi alert: ON</button>
+      <button id="notifBtn" class="btn b-ghost">Benarkan notifikasi browser</button>
+      <button id="closeAllBtn" class="btn b-warn">TUTUP SEMUA POSISI</button>
+      <button id="logoutBtn" class="btn b-ghost">Log keluar</button>
+      <button id="menuClose" class="btn b-ghost">Tutup</button>
+    </div>
+    <p class="k" style="margin-top:12px">Notifikasi browser hanya keluar bila halaman ini terbuka. Untuk alert bila phone dikunci, Telegram EA kekal aktif.</p>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(() => {
+const $ = (id) => document.getElementById(id);
+const CMD_LABEL = {BUY:"BUY",SELL:"SELL",CLOSE_BUY:"Tutup basket BUY",CLOSE_SELL:"Tutup basket SELL",CLOSE_ALL:"Tutup semua",PAUSE:"Jeda auto",RESUME:"Sambung auto"};
+const STATE_LABEL = {pending:"menunggu EA",sent:"EA sedang laksana",done:"berjaya",failed:"gagal",expired:"tamat",unknown:"tiada jawapan"};
+let lastEvent = 0, firstLoad = true, st = null, online = false, timer = null;
+let sound = localGet("fx_sound", "1") === "1";
+let events = [];
+
+function localGet(k, d){ try { return localStorage.getItem(k) ?? d; } catch { return d; } }
+function localSet(k, v){ try { localStorage.setItem(k, v); } catch {} }
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function fmt(n, d=2){ return (n === undefined || n === null || isNaN(n)) ? "-" : Number(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function sgn(n, d=2){ return (n >= 0 ? "+" : "") + fmt(n, d); }
+function hm(ts){ const t = new Date(ts); return t.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}); }
+function digits(){ return st && st.dg ? st.dg : 2; }
+function toast(msg, ms=3000){ const t = $("toast"); t.textContent = msg; t.classList.remove("hidden"); clearTimeout(t._h); t._h = setTimeout(()=>t.classList.add("hidden"), ms); }
+
+async function api(path, opt={}){
+  const r = await fetch(path, {credentials:"same-origin", ...opt, headers:{"content-type":"application/json", ...(opt.headers||{})}});
+  if (r.status === 401 && path !== "/api/login"){ showLogin(); throw new Error("login"); }
+  let data = {}; try { data = await r.json(); } catch {}
+  if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+  return data;
+}
+
+function showLogin(){ $("app").classList.add("hidden"); $("actions").classList.add("hidden"); $("login").classList.remove("hidden"); clearTimeout(timer); timer = null; }
+function showApp(){ $("login").classList.add("hidden"); $("app").classList.remove("hidden"); $("actions").classList.remove("hidden"); if (!timer) poll(); }
+
+$("loginForm").onsubmit = async (e) => {
+  e.preventDefault(); $("loginErr").textContent = "";
+  try { await api("/api/login", {method:"POST", body: JSON.stringify({password: $("pw").value})}); $("pw").value = ""; firstLoad = true; lastEvent = 0; events = []; showApp(); }
+  catch (err) { $("loginErr").textContent = err.message; }
+};
+
+async function poll(){
+  try {
+    const d = await api("/api/state?since=" + lastEvent);
+    online = d.online; st = d.status;
+    if (d.events.length){
+      const fresh = d.events.slice().reverse();
+      lastEvent = Math.max(lastEvent, ...fresh.map(e => e.id));
+      if (!firstLoad) fresh.forEach(alertFor);
+      events = fresh.reverse().concat(events).slice(0, 60);
+    }
+    firstLoad = false;
+    render(d);
+  } catch (e) { if (e.message !== "login") $("online").textContent = "Tiada sambungan ke server"; }
+  if (!$("app").classList.contains("hidden")) timer = setTimeout(poll, document.hidden ? 10000 : 2500);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && timer){ clearTimeout(timer); poll(); } });
+
+function render(d){
+  $("dot").classList.toggle("on", d.online);
+  $("online").textContent = d.online ? "EA online" + (st && st.tmy ? " · " + st.tmy + " MY" : "") :
+    (d.lastSeen ? "EA OFFLINE · terakhir " + new Date(d.lastSeen).toLocaleString("en-GB") : "EA belum pernah sambung");
+  const open = !!(d.status && d.status.bk && d.status.bk.length);
+  ["buyBtn","sellBtn"].forEach(id => { $(id).disabled = !d.online || open; $(id).title = open ? "Basket sudah terbuka" : ""; });
+  renderCmds(d.cmds);
+  renderFeed();
+  if (!st) return;
+  const dg = digits();
+  $("sym").textContent = st.sym || "-";
+  $("sch").textContent = st.lock ? "KUNCI " + st.lock : (st.sch || "-");
+  $("bid").textContent = fmt(st.bid, dg); $("ask").textContent = fmt(st.ask, dg);
+  $("spr").textContent = st.spr ?? "-";
+  const tr = st.tr || {};
+  $("trend").innerHTML = ["m5","m15","h1"].map(k => {
+    const v = tr[k] || 0; return `<span class="chip ${v>0?"up":v<0?"dn":""}">${k.toUpperCase()} ${v>0?"▲":v<0?"▼":"–"}</span>`;
+  }).join("") + (st.paused ? `<span class="chip" style="color:var(--warn)">AUTO DIJEDA</span>` : "") +
+    (st.news && st.news !== "-" ? `<span class="chip mute">Berita: ${esc(st.news)}</span>` : "");
+  $("block").textContent = st.block ? "Status EA: " + st.block : "";
+  $("eq").textContent = fmt(st.eq) + " " + (st.cur || "");
+  $("bal").textContent = fmt(st.bal);
+  const pct = st.dcap > 0 ? st.dpl / st.dcap * 100 : 0;
+  $("dpl").innerHTML = `<span class="${st.dpl>=0?"up":"dn"}">${sgn(st.dpl)} (${sgn(pct)}%)</span>`;
+  $("cyc").textContent = st.cyc ?? "-";
+  $("pauseBtn").textContent = st.paused ? "Sambung auto-entri" : "Jeda auto-entri";
+  $("pauseBtn").dataset.cmd = st.paused ? "RESUME" : "PAUSE";
+  renderSignal(); renderBaskets();
+}
+
+function renderSignal(){
+  const s = st.sig, box = $("sigBox"), dg = digits();
+  if (!s || !s.dir){ box.className = "sig"; box.innerHTML = `<span class="mute">Tiada isyarat aktif. EA sedang memantau.</span>`; return; }
+  const buy = s.dir > 0, mins = Math.floor((s.age||0)/60), secs = (s.age||0)%60;
+  const hasBasket = (st.bk||[]).length > 0;
+  box.className = "sig " + (buy ? "buy" : "sell");
+  box.innerHTML = `
+    <div class="row between"><span class="dir">${buy?"BUY":"SELL"}</span>
+      <span class="pill">${s.valid ? "AKTIF" : "TAMAT"} · ${mins}m ${secs}s</span></div>
+    <div class="k">Skor ${s.score ?? "-"} ${s.trig ? "· " + esc(s.trig) : ""}</div>
+    <div class="lv num">
+      <div><div class="k">Entri</div><b>${fmt(s.entry,dg)}</b></div>
+      <div><div class="k">TP</div><b class="up">${fmt(s.tp,dg)}</b></div>
+      <div><div class="k">SL basket</div><b class="dn">${fmt(s.slb,dg)}</b></div>
+    </div>
+    ${s.valid && !hasBasket ? `<button class="btn ${buy?"b-buy":"b-sell"}" data-follow="${buy?"BUY":"SELL"}">Ikut isyarat: ${buy?"BUY":"SELL"} sekarang</button>` :
+      `<div class="k">${hasBasket ? "Basket sudah terbuka." : "Isyarat sudah tamat - tunggu isyarat baru."}</div>`}`;
+  const b = box.querySelector("[data-follow]"); if (b) b.onclick = () => ask(b.dataset.follow);
+}
+
+function renderBaskets(){
+  const bk = st.bk || [], dg = digits(), el = $("baskets");
+  if (!bk.length){ el.innerHTML = `<div class="card mute">Tiada posisi terbuka.</div>`; return; }
+  el.innerHTML = bk.map(b => {
+    const buy = b.d > 0;
+    return `<div class="card bk ${buy?"":"sell"}">
+      <div class="row between"><b class="${buy?"up":"dn"}">${buy?"BUY":"SELL"} · ${b.n} layer · ${fmt(b.lot)} lot</b>
+        <b class="num ${b.pl>=0?"up":"dn"}">${sgn(b.pl)}</b></div>
+      <div class="lv num">
+        <div><div class="k">Purata</div><b>${fmt(b.avg,dg)}</b></div>
+        <div><div class="k">TP</div><b>${b.tp>0?fmt(b.tp,dg):"-"}</b></div>
+        <div><div class="k">SL</div><b>${b.sl>0?fmt(b.sl,dg):"-"}</b></div>
+      </div>
+      <button class="btn b-warn" data-close="${buy?"CLOSE_BUY":"CLOSE_SELL"}">Tutup basket ${buy?"BUY":"SELL"}</button>
+    </div>`;
+  }).join("");
+  el.querySelectorAll("[data-close]").forEach(b => b.onclick = () => ask(b.dataset.close));
+}
+
+function renderCmds(cmds){
+  $("cmds").innerHTML = cmds.length ? cmds.slice(0,5).map(c =>
+    `<li><time>${hm(c.ts)}</time><div><b>${CMD_LABEL[c.type]||c.type}</b> · <span class="${c.state==="done"?"up":(c.state==="failed"||c.state==="expired")?"dn":"mute"}">${STATE_LABEL[c.state]||c.state}</span>
+     ${c.result ? `<div class="k">${esc(c.result)}</div>` : ""}</div></li>`).join("") : `<li class="mute">Belum ada arahan.</li>`;
+}
+
+const KIND = {signal:"ISYARAT",entry:"ENTRI",layer:"LAYER",close:"TUTUP",trail:"TRAIL",cycle:"KITARAN",warn:"AMARAN",start:"MULA",summary:"RINGKASAN",cmd:"WEB"};
+function renderFeed(){
+  $("feed").innerHTML = events.length ? events.map(e => {
+    const cls = e.dir>0 ? "buy" : e.dir<0 ? "sell" : (e.kind==="warn" ? "warn" : "");
+    return `<li><time>${hm(e.ts)}</time><div><span class="tag ${cls}">${KIND[e.kind]||e.kind.toUpperCase()}</span>${esc(e.text)}</div></li>`;
+  }).join("") : `<li class="mute">Belum ada aktiviti.</li>`;
+}
+
+// ---- alert
+let actx = null;
+function beep(buy){
+  if (!sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const seq = buy ? [660, 880, 1100] : [880, 660, 440];
+    seq.forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * 0.16;
+      o.frequency.value = f; o.type = "sine"; g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.15);
+    });
+  } catch {}
+}
+function alertFor(e){
+  if (!["signal","entry","close","warn","cycle"].includes(e.kind)) return;
+  const title = (KIND[e.kind]||"") + (e.dir>0?" BUY":e.dir<0?" SELL":"");
+  if (e.kind === "signal"){ beep(e.dir > 0); $("sigBox").classList.add("flash"); setTimeout(()=>$("sigBox").classList.remove("flash"), 3200); }
+  else if (e.kind === "warn") beep(false);
+  if (navigator.vibrate) navigator.vibrate(e.kind === "signal" ? [200,100,200] : 120);
+  toast(title + ": " + e.text, 5000);
+  try { if ("Notification" in window && Notification.permission === "granted") new Notification(title, {body: e.text, tag: "fx" + e.id}); } catch {}
+}
+
+// ---- commands
+let pending = null;
+function ask(type){
+  pending = type;
+  const buy = type === "BUY", sell = type === "SELL";
+  $("cTitle").textContent = (buy||sell) ? `Buka ${type} sekarang?` : CMD_LABEL[type] + "?";
+  $("cText").textContent = (buy||sell)
+    ? `EA akan buka L1 ${type} ${st?st.sym:""} pada harga pasaran, guna lot, SL & layer ikut tetapan risiko EA. EA kemudian urus basket ini seperti biasa (layer, trailing, SL).`
+    : type === "PAUSE" ? "EA berhenti buka entri auto baharu. Basket sedia ada masih diurus. Butang BUY/SELL di sini masih boleh digunakan."
+    : type === "RESUME" ? "EA sambung cari dan buka entri auto."
+    : "Semua posisi berkaitan ditutup pada harga pasaran.";
+  $("cYes").className = "btn " + (sell || type.startsWith("CLOSE") ? "b-sell" : "b-buy");
+  $("confirm").classList.remove("hidden");
+}
+$("cNo").onclick = () => { $("confirm").classList.add("hidden"); pending = null; };
+$("cYes").onclick = async () => {
+  const type = pending; $("confirm").classList.add("hidden"); pending = null; if (!type) return;
+  try { await api("/api/cmd", {method:"POST", body: JSON.stringify({type})}); toast("Arahan dihantar ke EA: " + CMD_LABEL[type]); clearTimeout(timer); poll(); }
+  catch (e) { toast(e.message, 5000); }
+};
+$("buyBtn").onclick = () => ask("BUY");
+$("sellBtn").onclick = () => ask("SELL");
+$("pauseBtn").onclick = () => ask($("pauseBtn").dataset.cmd || "PAUSE");
+
+// ---- menu
+const soundLabel = () => $("soundBtn").textContent = "Bunyi alert: " + (sound ? "ON" : "OFF");
+soundLabel();
+$("menuBtn").onclick = () => $("menu").classList.remove("hidden");
+$("menuClose").onclick = () => $("menu").classList.add("hidden");
+$("soundBtn").onclick = () => { sound = !sound; localSet("fx_sound", sound ? "1" : "0"); soundLabel(); if (sound) beep(true); };
+$("notifBtn").onclick = async () => {
+  if (!("Notification" in window)) return toast("Browser ini tak sokong notifikasi. Di iPhone: Share > Add to Home Screen dulu.", 6000);
+  const p = await Notification.requestPermission(); toast(p === "granted" ? "Notifikasi dibenarkan" : "Notifikasi ditolak");
+};
+$("closeAllBtn").onclick = () => { $("menu").classList.add("hidden"); ask("CLOSE_ALL"); };
+$("logoutBtn").onclick = async () => { $("menu").classList.add("hidden"); try { await api("/api/logout", {method:"POST", body:"{}"}); } catch {} showLogin(); };
+
+// mula: cuba ambil state; 401 -> login
+showApp();
+})();
+</script>
+</body>
+</html>

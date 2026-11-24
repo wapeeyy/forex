@@ -1,0 +1,22 @@
+name = "forex-panel"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+
+# Fail .html diimport sebagai teks (halaman panel)
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
+# Pangkalan data: satu Durable Object (SQLite) - percuma, tiada setup tambahan
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]
+
+# Rahsia (JANGAN tulis di sini). Set di Cloudflare: Settings > Variables and Secrets
+#   PANEL_PASSWORD  - kata laluan untuk login website
+#   EA_KEY          - kunci rahsia yang sama dimasukkan dalam input EA (WebKey)
