@@ -31,7 +31,7 @@ MT5 + EA v1.6 ──(setiap 3 s: harga, status, isyarat + pelan SL/TP)──▶ 
 2. **Settings → Variables and Secrets** → tambah *Secret*:
    - `PANEL_PASSWORD` – kata laluan `/admin`
    - `EA_KEY` – kunci rahsia panjang (sama dalam input EA `WebKey`)
-3. Deploy semula. Alamat: `https://forex-panel.<nama>.workers.dev` (boleh sambung domain sendiri di *Settings → Domains*)
+3. Deploy semula. Alamat: `https://forex.<nama>.workers.dev` (boleh sambung domain sendiri di *Settings → Domains*)
 4. Buka `/admin` → **Tetapan**: nama jenama, harga, diskaun IB, broker/link/Partner Code IB, maklumat bank/DuitNow, nombor WhatsApp.
 
 ### 2. MT5

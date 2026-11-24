@@ -1,4 +1,4 @@
-name = "forex-panel"
+name = "forex"
 main = "src/worker.js"
 compatibility_date = "2025-09-01"
 
