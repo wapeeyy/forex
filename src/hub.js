@@ -17,8 +17,9 @@ export const DEFAULT_SETTINGS = {
   ibBroker: "XM",          // broker untuk akaun bawah IB
   ibLink: "https://affs.click/dpLnA",   // link daftar bawah IB
   ibCode: "GFKBM",         // Partner Code
-  bank: "",                // maklumat bayaran (bank / DuitNow)
-  contact: "",             // WhatsApp / Telegram admin
+  bank: "Maybank\n5530 5645 6827\nNama: Paatik Worldwide",   // maklumat bayaran
+  contact: "WhatsApp: 011-1489 2341",                     // teks hubungi admin
+  whatsapp: "601114892341",                               // no. WhatsApp (format antarabangsa, tanpa +)
 };
 
 const myDay = (ts) => Math.floor((ts + MY_OFFSET) / DAY);
@@ -263,7 +264,7 @@ export class Hub extends DurableObject {
   publicSettings() {
     const s = this.settings();
     return { brand: s.brand, currency: s.currency, price: this.priceFor(false), priceIb: this.priceFor(true),
-             ibDiscount: s.ibDiscount, ibLink: s.ibLink, ibBroker: s.ibBroker, ibCode: s.ibCode, bank: s.bank, contact: s.contact };
+             ibDiscount: s.ibDiscount, ibLink: s.ibLink, ibBroker: s.ibBroker, ibCode: s.ibCode, bank: s.bank, contact: s.contact, whatsapp: s.whatsapp };
   }
 
   // ------------------------------------------------------------ pelanggan
@@ -487,6 +488,7 @@ export class Hub extends DurableObject {
   saveSettings(s) {
     const cur = this.settings(), out = { ...cur };
     for (const k of ["brand", "currency", "ibBroker", "ibLink", "ibCode", "bank", "contact"]) if (k in s) out[k] = String(s[k] || "").slice(0, 1000);
+    if ("whatsapp" in s) out.whatsapp = String(s.whatsapp || "").replace(/\D/g, "").replace(/^0/, "60").slice(0, 15);
     if ("price" in s && Number(s.price) >= 0) out.price = Number(s.price);
     if ("ibDiscount" in s && Number(s.ibDiscount) >= 0 && Number(s.ibDiscount) <= 100) out.ibDiscount = Number(s.ibDiscount);
     if (out.ibLink && !/^https:\/\//.test(out.ibLink)) return { error: "Link IB mesti bermula dengan https://" };
