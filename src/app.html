@@ -15,7 +15,7 @@
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(/font/inter-400.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(/font/inter-500.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(/font/inter-600.woff2) format("woff2")}
-:root{--ink:#171A20;--ink2:#393C41;--mute:#5C5E62;--line:#E2E3E3;--soft:#F4F4F4;--blue:#3E6AE1;--blue2:#3457B1;--green:#0F8A4F;--red:#D62B2B;--gold:#B8923E}
+:root{--amber:#C77700;--ink:#171A20;--ink2:#393C41;--mute:#5C5E62;--line:#E2E3E3;--soft:#F4F4F4;--blue:#3E6AE1;--blue2:#3457B1;--green:#0F8A4F;--red:#D62B2B;--gold:#B8923E}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:#fff;color:var(--ink);font:15px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 .hidden{display:none!important}
@@ -116,11 +116,27 @@ h3{font-size:13px;font-weight:600;letter-spacing:.04em;margin:28px 0 10px;color:
 .lock{text-align:center;padding:56px 10px 30px}
 .lock h2{font-size:24px;font-weight:500}
 .tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:8px 0 calc(8px + env(safe-area-inset-bottom));z-index:10}
-.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
 .tabs button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:500;color:var(--mute);padding:4px 0}
 .tabs button.on{color:var(--ink)}
 .tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6}
 
+.chartbox{position:relative;margin:14px -20px 0;height:270px}
+.chartbox .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;color:var(--mute);padding:0 40px}
+.lotbox{background:var(--soft);border-radius:6px;padding:14px;margin-top:16px}
+.lotbox b{font-weight:500}
+.tog{flex:none;width:42px;height:26px;border-radius:13px;background:#C7C9CC;position:relative;transition:background .2s}
+.tog:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+.tog.on{background:var(--green)}.tog.on:after{left:19px}
+.al{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.al .ic{flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600}
+.al .tx{flex:1}.al .tx b{font-weight:500;font-size:14px;display:block}.al .tx small{font-size:12px;color:var(--mute)}
+.al .pl{font-size:12px;color:var(--blue);font-weight:500;padding:4px 6px}
+table.gd{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.gd th{font-size:11px;color:var(--mute);font-weight:500;text-align:left;padding:8px 4px;border-bottom:1px solid var(--line)}
+table.gd td{padding:10px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+table.gd td:last-child,table.gd th:last-child{text-align:right}
+table.gd tr.me td{font-weight:600;background:#EEF2FC}
 /* sheet / toast */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;z-index:30}
 .sheet{background:#fff;border-radius:12px 12px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:480px;max-height:92vh;overflow:auto}
@@ -189,13 +205,16 @@ h3{font-size:13px;font-weight:600;letter-spacing:.04em;margin:28px 0 10px;color:
 <main id="app" class="hidden">
   <div class="atop"><span class="logo" id="brandA">WallStreet AI</span><span class="status"><span class="dot" id="dot"></span><span id="liveTxt">Menyambung</span></span></div>
   <div class="seg" id="appSeg" style="margin:6px 0 4px"><button data-p="scalper" class="on">Scalper</button><button data-p="swing">Swing</button></div>
+  <div id="chartWrap" class="chartbox"><div id="chart" style="position:absolute;inset:0"></div><div id="chartEmpty" class="empty hidden">Carta sedang dibina — harga dikumpul daripada EA setiap beberapa saat.</div></div>
   <div id="v-sig"></div>
+  <div id="v-trade" class="hidden"></div>
   <div id="v-stat" class="hidden"></div>
   <div id="v-sub" class="hidden"></div>
   <div id="v-acc" class="hidden"></div>
 </main>
 <nav id="tabs" class="tabs hidden"><div class="in">
   <button data-tab="sig" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Isyarat</button>
+  <button data-tab="trade"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/></svg>Trade</button>
   <button data-tab="stat"><svg viewBox="0 0 24 24"><path d="M5 19V10M12 19V5M19 19v-7"/></svg>Prestasi</button>
   <button data-tab="sub"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M4 10h16"/></svg>Langganan</button>
   <button data-tab="acc"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.5-4 12.5-4 14 0"/></svg>Akaun</button>
@@ -219,6 +238,7 @@ h3{font-size:13px;font-weight:600;letter-spacing:.04em;margin:28px 0 10px;color:
 </div></div>
 <div id="toast" class="toast hidden"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" defer></script>
 <script>
 (() => {
 const $ = (id) => document.getElementById(id);
@@ -251,7 +271,7 @@ function brand(s){ ["brandL","brandA"].forEach((i) => $(i).textContent = s.brand
 function waLink(s, text){ return s.whatsapp ? `https://wa.me/${encodeURIComponent(s.whatsapp)}?text=${encodeURIComponent(text)}` : ""; }
 
 // ======================================================= bunyi
-const SND = {}; ["signal","tp","profit","sl"].forEach((k) => { const a = new Audio("/snd/" + k + ".m4a"); a.preload = "auto"; SND[k] = a; });
+const SND = {}; ["signal","tp","profit","sl","layer","warn","cutearly","lock"].forEach((k) => { const a = new Audio("/snd/" + k + ".m4a"); a.preload = "auto"; SND[k] = a; });
 let soundOn = localGet("fx_snd", "1") === "1", unlocked = false;
 function unlock(){
   if (unlocked) return; unlocked = true;
@@ -337,10 +357,11 @@ $("aForm").onsubmit = async (e) => {
 
 // ======================================================= app
 document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => go(b.dataset.tab));
-$("appSeg").onclick = (e) => { const p = e.target.dataset.p; if (!p) return; prod = p; localSet("fx_prod", p); segUi(); render(); };
+$("appSeg").onclick = (e) => { const p = e.target.dataset.p; if (!p) return; prod = p; localSet("fx_prod", p); segUi(); lastCandle = 0; render(); loadChart(); };
 function segUi(){ $("appSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.p === prod)); }
 function go(t){ tab = t; document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-  ["sig","stat","sub","acc"].forEach((x) => $("v-" + x).classList.toggle("hidden", x !== t));
+  ["sig","trade","stat","sub","acc"].forEach((x) => $("v-" + x).classList.toggle("hidden", x !== t));
+  $("chartWrap").classList.toggle("hidden", t !== "sig");
   $("appSeg").classList.toggle("hidden", t === "sub" || t === "acc"); window.scrollTo(0, 0); refresh(); }
 
 async function boot(){
@@ -359,7 +380,8 @@ async function boot(){
 async function refresh(){
   clearTimeout(timer);
   try {
-    if (tab === "sig" || tab === "stat") { data = await api("/api/u/signals"); detect(); }
+    if (tab === "sig" || tab === "stat" || tab === "trade") { data = await api("/api/u/signals"); alertsIn(data.alerts || []); }
+    if (tab === "sig") loadChart();
     if (tab === "sub" || tab === "acc") me = await api("/api/u/me");
     render();
   } catch (e) { if (e.status === 401) { me = null; return boot(); } }
@@ -367,27 +389,35 @@ async function refresh(){
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me) refresh(); });
 
-// kesan perubahan -> bunyi + getar + toast (bila app terbuka)
-function detect(){
-  const now = {};
-  for (const p of ["scalper","swing"]) { const x = data.products[p]; now[p] = x.access && x.running ? {id: x.running.id, tp1: x.running.tp1Hit} : null; }
-  if (prev) for (const p of ["scalper","swing"]) {
-    const a = prev[p], b = now[p], x = data.products[p]; if (!x.access) continue;
-    const tag = p === "swing" ? "Swing" : "Scalper";
-    if (b && (!a || a.id !== b.id)) { play("signal"); vib([200,100,200,100,200]); toast(`${tag}: isyarat ${x.running.dir > 0 ? "BUY" : "SELL"} baru`); }
-    else if (a && b && !a.tp1 && b.tp1) { play("profit"); vib([120,80,120]); toast(`${tag}: TP1 dicapai — ambil untung / alih SL`); }
-    if (a && (!b || b.id !== a.id)) {
-      const c = (x.recent || []).find((s) => s.id === a.id);
-      if (c) { const k = c.outcome === "TP2" ? "tp" : c.result > 0.5 || c.outcome === "BE" ? "profit" : "sl";
-        play(k); vib(k === "sl" ? [400,120,400] : [150,80,150]); toast(`${tag}: ${OUT[c.outcome] || c.outcome} ${pp(c.result)} pip`); }
-    }
+// alert berperingkat: bunyi + getar + toast untuk alert baru (bila app terbuka)
+const KINDS = [
+  ["signal","Isyarat baru","BUY / SELL dengan Entry, SL, TP","●","#E8EEFB","var(--blue)","signal"],
+  ["layer","Layer baru","Harga ke zon layer seterusnya (Scalper)","+","#FFF3E0","var(--amber)","layer"],
+  ["warn","Amaran awal (50% ke SL)","Bersedia, pantau posisi","!","#FFF3E0","var(--amber)","warn"],
+  ["cutearly","Cut loss awal (80% ke SL)","Bunyi kuat · pertimbang tutup sekarang","!!","#FDECEC","var(--red)","cutearly"],
+  ["tp1","TP1 · ambil untung","SL dialih ke BE / trailing","✓","#E7F5EE","var(--green)","profit"],
+  ["lock","SL dikunci","Setiap kali untung dikunci lebih","↑","#E7F5EE","var(--green)","lock"],
+  ["tp2","TP2 · take profit","Sasaran penuh","★","#E7F5EE","var(--green)","tp"],
+  ["profit","Tutup untung / BE","Ditutup sebelum TP2 (trailing / awal)","$","#E7F5EE","var(--green)","profit"],
+  ["sl","Cut loss","SL kena / tutup rugi","×","#FDECEC","var(--red)","sl"]];
+const KSND = Object.fromEntries(KINDS.map((k) => [k[0], k[6]]));
+const prefOn = (k) => !me || !me.prefs || me.prefs[k] !== 0;
+function alertsIn(list){
+  const maxId = list.reduce((m, a) => Math.max(m, a.id), 0);
+  let last = Number(localGet("fx_alert", "0"));
+  if (!last || last > maxId) { localSet("fx_alert", String(maxId)); return; }
+  const fresh = list.filter((a) => a.id > last).sort((x, y) => x.id - y.id);
+  for (const a of fresh) {
+    if (!prefOn(a.kind)) continue;
+    play(KSND[a.kind]); vib(a.kind === "cutearly" || a.kind === "sl" ? [400,120,400,120,400] : a.kind === "signal" ? [200,100,200,100,200] : [150,80,150]);
+    toast(a.title, 6000);
   }
-  prev = now;
+  if (maxId > last) localSet("fx_alert", String(maxId));
 }
 const vib = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
 
 function render(){
-  if (tab === "sig") renderSig(); else if (tab === "stat") renderStat(); else if (tab === "sub") renderSub(); else if (tab === "acc") renderAcc();
+  if (tab === "sig") { renderSig(); drawLevels(); } else if (tab === "trade") { if (document.activeElement && document.activeElement.id === "eqIn") return; renderTrade(); } else if (tab === "stat") renderStat(); else if (tab === "sub") renderSub(); else if (tab === "acc") renderAcc();
 }
 function setLive(){
   if (!data) return;
@@ -439,6 +469,7 @@ function sigHtml(s){
       <div class="row vrow" data-copy="${fx(s.tp2)}"><span>TP2<small>+${Math.round(s.tp2p)} pip</small></span><b class="num">${fx(s.tp2)}</b></div>
       <div class="row"><span>Sebab</span><span style="font-size:13px;color:var(--ink2);text-align:right;max-width:65%">${esc(reason)}</span></div>
     </div>
+    ${lotHtml(s)}
     <p class="note">Tekan harga untuk salin. ${s.product === "swing" ? "Bila TP1 kena, ambil sebahagian untung dan alih SL ke Entry." : "Bila TP1 kena, ambil sebahagian untung dan alih SL ikut harga. Isyarat ditutup automatik selepas 2 jam."}</p>
   </div>`;
 }
@@ -446,6 +477,100 @@ function sigHtml(s){
 function renderStat(){
   if (!data) return; setLive();
   $("v-stat").innerHTML = statsHtml(data.products[prod].stats) + `<h3>Isyarat lepas</h3><ul class="list">${recentHtml(data.products[prod].recent, data.products[prod].access)}</ul>`;
+}
+
+// ======================================================= modal & lot
+const getEq = () => Number(localGet("fx_eq", "0")) || 0;
+const GRID = 2.75;   // jarak purata antara layer EA ($)
+function scalpPlan(eq){
+  if (eq >= 1000) return {n:4, lot: +(0.02 * Math.floor(eq / 500)).toFixed(2)};
+  if (eq >= 500) return {n:4, lot:0.02};
+  if (eq >= 300) return {n:4, lot:0.01};
+  if (eq >= 200) return {n:3, lot:0.01};
+  if (eq >= 100) return {n:2, lot:0.01};
+  return {n:1, lot:0.01, low: eq < 50};
+}
+function swingPlan(eq){ return {n:1, lot: eq >= 700 ? +(0.01 * Math.floor(eq / 350)).toFixed(2) : 0.01, low: eq < 350}; }
+function riskOf(plan, dist, swing){
+  let r = 0; for (let k = 0; k < plan.n; k++) r += plan.lot * 100 * (swing ? dist : Math.max(dist - k * GRID, dist * 0.3));
+  return r;
+}
+function lotHtml(s){
+  const eq = getEq(), swing = s.product === "swing", dist = Math.abs(s.entry - s.sl0);
+  if (!eq) return `<div class="lotbox"><span class="lbl">Cadangan lot</span><div style="margin-top:4px">Isi modal anda di tab <b>Trade</b> untuk cadangan lot &amp; risiko.</div></div>`;
+  const pl = swing ? swingPlan(eq) : scalpPlan(eq), risk = riskOf(pl, dist, swing);
+  return `<div class="lotbox"><div style="display:flex;justify-content:space-between"><span class="lbl">Modal anda</span><span class="lbl">Cadangan</span></div>
+    <div style="display:flex;justify-content:space-between;margin-top:2px"><b style="font-size:20px">$${eq.toLocaleString("en-US")}</b><b style="font-size:20px">${pl.n > 1 ? pl.n + " layer × " : ""}${pl.lot.toFixed(2)}</b></div>
+    <div class="lbl" style="margin-top:6px">Risiko jika ${pl.n > 1 ? "semua layer" : ""} kena SL: <b class="r">≈ $${risk.toFixed(0)} (${(risk / eq * 100).toFixed(0)}%)</b></div>
+    ${pl.low ? `<div class="lbl" style="margin-top:4px;color:var(--amber)">${swing ? "Swing disyorkan modal $350 ke atas." : "Modal bawah $50 berisiko tinggi."} Teruskan dengan 0.01 jika mahu.</div>` : ""}
+    ${!swing && pl.n > 1 ? `<div class="lbl" style="margin-top:4px">Layer seterusnya hanya bila alert "Layer baru" berbunyi.</div>` : ""}</div>`;
+}
+function renderTrade(){
+  if (!data) return; setLive();
+  const eq = getEq(), swing = prod === "swing", run = data.products[prod].access ? data.products[prod].running : null;
+  const dist = run ? Math.abs(run.entry - run.sl0) : (swing ? 30 : 10);
+  const rowsS = [[50,"$50 – 99"],[100,"$100 – 199"],[200,"$200 – 299"],[300,"$300 – 499"],[500,"$500 – 999"],[1000,"$1,000+"]];
+  const rowsW = [[100,"Bawah $350"],[350,"$350 – 699"],[700,"$700+"]];
+  const myRow = (min, i, arr) => eq >= min && (i === arr.length - 1 || eq < arr[i + 1][0]);
+  $("v-trade").innerHTML = `
+    <div class="lotbox" style="margin-top:20px"><b>Sambung MetaTrader</b>
+      <p class="lbl" style="margin-top:4px">Akan datang: trade terus dari app, SL / TP / trailing / BE diurus automatik ikut isyarat. Buat masa ini, salin harga dari kad isyarat ke MT4/MT5 anda.</p></div>
+    <h3>Modal akaun anda (USD)</h3>
+    <input id="eqIn" inputmode="decimal" placeholder="cth. 150" value="${eq || ""}">
+    ${eq ? (() => { const pl = swing ? swingPlan(eq) : scalpPlan(eq), r = riskOf(pl, dist, swing);
+      return `<div class="row" style="margin-top:6px"><span>Cadangan ${swing ? "Swing" : "Scalper"}</span><b>${pl.n > 1 ? pl.n + " layer × " : ""}${pl.lot.toFixed(2)}</b></div>
+      <div class="row"><span>Risiko jika kena SL<small>${run ? "isyarat semasa" : "anggaran biasa"}</small></span><b class="r">≈ $${r.toFixed(0)} (${(r / eq * 100).toFixed(0)}%)</b></div>`; })() : ""}
+    <h3>Panduan modal · ${swing ? "Swing" : "Scalper"}</h3>
+    ${swing ? `<table class="gd"><tr><th>Modal</th><th>Lot</th><th>Risiko*</th></tr>
+      ${rowsW.map(([m, t], i) => { const pl = swingPlan(m === 100 ? 200 : m); const r = riskOf(pl, dist, true);
+        return `<tr class="${myRow(m === 100 ? 0 : m, i, rowsW.map(x => [x[0] === 100 ? 0 : x[0]])) ? "me" : ""}"><td>${t}</td><td>${m === 700 ? "0.01 / $350" : "0.01"}</td><td>${m === 100 ? "≈ $" + r.toFixed(0) + " · tidak disyorkan" : m === 700 ? "≈ " + (r / 700 * 100).toFixed(0) + "%" : "≈ $" + r.toFixed(0)}</td></tr>`; }).join("")}</table>`
+    : `<table class="gd"><tr><th>Modal</th><th>Layer</th><th>Lot</th><th>Risiko*</th></tr>
+      ${rowsS.map(([m, t], i) => { const pl = scalpPlan(m), lo = riskOf(pl, 7, false), hi = riskOf(pl, 13, false);
+        return `<tr class="${myRow(m, i, rowsS) ? "me" : ""}"><td>${t}</td><td>${pl.n}</td><td>${m === 1000 ? "0.02 / $500" : pl.n > 1 ? pl.lot.toFixed(2) + " × " + pl.n : pl.lot.toFixed(2)}</td>
+          <td>${m === 1000 ? "≈ 4–7%" : "$" + lo.toFixed(0) + "–" + hi.toFixed(0)}</td></tr>`; }).join("")}</table>`}
+    <p class="note">* Anggaran rugi jika ${swing ? "kena SL (jarak SL Swing biasanya ~300 pip / $30 setiap 0.01 lot)." : "semua layer kena SL. Jarak SL EA biasanya $7–13 setiap 0.01 lot, ikut kelajuan pasaran."} Ini panduan sahaja — anda tentukan lot sendiri.</p>`;
+  const ei = $("eqIn"); ei.onchange = () => { localSet("fx_eq", String(Math.max(0, Number(ei.value) || 0))); renderTrade(); };
+}
+
+// ======================================================= carta (penunjuk tanpa label)
+let chart = null, cs = null, ls = [], osc = null, plines = [], lastCandle = 0;
+function ema(v, n){ const k = 2 / (n + 1); let e = v[0]; return v.map((x) => e = x * k + e * (1 - k)); }
+function rsi(v, n = 14){ const out = []; let g = 0, l = 0;
+  for (let i = 0; i < v.length; i++) { if (!i) { out.push(50); continue; } const d = v[i] - v[i - 1];
+    g = (g * (n - 1) + Math.max(d, 0)) / n; l = (l * (n - 1) + Math.max(-d, 0)) / n; out.push(l === 0 ? 100 : 100 - 100 / (1 + g / l)); } return out; }
+function ensureChart(){
+  if (chart || !window.LightweightCharts) return !!chart;
+  const L = window.LightweightCharts;
+  chart = L.createChart($("chart"), { autoSize: true, layout: { background: { color: "#fff" }, textColor: "#5C5E62", fontFamily: "Inter, sans-serif", fontSize: 11 },
+    grid: { vertLines: { color: "#F4F4F4" }, horzLines: { color: "#F4F4F4" } }, rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.06, bottom: 0.26 } },
+    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false }, crosshair: { mode: 0 } });
+  cs = chart.addCandlestickSeries({ upColor: "#26A269", downColor: "#D62B2B", wickUpColor: "#26A269", wickDownColor: "#D62B2B", borderVisible: false, priceLineVisible: false });
+  const opt = { lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, title: "" };
+  ls = ["#3E6AE1", "#B8923E", "#8E8E93"].map((c) => chart.addLineSeries({ ...opt, color: c }));
+  osc = chart.addLineSeries({ ...opt, color: "#6E56CF", priceScaleId: "o" });
+  chart.priceScale("o").applyOptions({ scaleMargins: { top: 0.8, bottom: 0.02 }, visible: false });
+  return true;
+}
+async function loadChart(){
+  if (!me || tab !== "sig") return;
+  if (Date.now() - lastCandle < 15000) return; lastCandle = Date.now();
+  if (!ensureChart()) { lastCandle = 0; return; }
+  let r; try { r = await api("/api/u/candles?tf=" + (prod === "swing" ? "H1" : "M5")); } catch { return; }
+  const b = r.bars.map((x) => ({ time: Math.floor(x.t / 1000) + 8 * 3600, open: x.o, high: x.h, low: x.l, close: x.c }));
+  $("chartEmpty").classList.toggle("hidden", b.length >= 5);
+  cs.setData(b);
+  const c = b.map((x) => x.close);
+  [9, 21, 50].forEach((n, i) => ls[i].setData(c.length ? ema(c, n).map((v, j) => ({ time: b[j].time, value: v })) : []));
+  osc.setData(c.length ? rsi(c).map((v, j) => ({ time: b[j].time, value: v })) : []);
+  drawLevels();
+}
+function drawLevels(){
+  if (!cs || !data) return;
+  plines.forEach((p) => cs.removePriceLine(p)); plines = [];
+  const x = data.products[prod]; const s = x.access && x.running;
+  if (!s) return;
+  const L = (price, color, title, style) => plines.push(cs.createPriceLine({ price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: true, title }));
+  L(s.entry, "#171A20", "ENTRY", 0); L(s.sl, "#D62B2B", "SL", 2); L(s.tp1, "#0F8A4F", "TP1", 2); L(s.tp2, "#0F8A4F", "TP2", 2);
 }
 
 // ======================================================= langganan
@@ -521,13 +646,12 @@ function renderAcc(){
     ${isIOS && !standalone ? `<p class="pre" style="font-size:14px;margin-bottom:10px">iPhone: tekan <b>Share</b> di Safari → <b>Add to Home Screen</b>, buka app dari skrin utama, kemudian tekan butang di bawah.</p>` : ""}
     ${pushOk ? `<button id="pushBtn" class="btn b1">${me.push ? "Notifikasi aktif ✓ — tekan untuk sambung semula" : "Aktifkan notifikasi"}</button>` : `<p class="mute">Browser ini tidak menyokong notifikasi push.</p>`}
     <p class="note">Notifikasi untuk isyarat baru, TP1 (ambil untung), TP2, cut loss dan tutup awal — walaupun phone dikunci.</p>
-    <h3>Bunyi dalam app</h3>
-    <div class="row" style="border-top:1px solid var(--line)"><span>Bunyi alert</span><button id="sndBtn" style="font-weight:500;color:var(--blue)">${soundOn ? "ON" : "OFF"}</button></div>
-    <div class="row vrow" data-snd="signal"><span>Isyarat baru</span><span class="lbl">▶ dengar</span></div>
-    <div class="row vrow" data-snd="profit"><span>TP1 / ambil untung awal</span><span class="lbl">▶ dengar</span></div>
-    <div class="row vrow" data-snd="tp"><span>Take profit (TP2)</span><span class="lbl">▶ dengar</span></div>
-    <div class="row vrow" data-snd="sl"><span>Cut loss</span><span class="lbl">▶ dengar</span></div>
-    <p class="note">Bunyi khas dimainkan bila app terbuka. Bila phone dikunci, notifikasi guna bunyi default phone.</p>
+    <h3>Alert</h3>
+    <div class="row" style="border-top:1px solid var(--line)"><span>Bunyi dalam app</span><button id="sndBtn" style="font-weight:500;color:var(--blue)">${soundOn ? "ON" : "OFF"}</button></div>
+    ${KINDS.map((k) => `<div class="al"><span class="ic" style="background:${k[4]};color:${k[5]}">${k[3]}</span>
+      <div class="tx"><b>${k[1]}</b><small>${k[2]}</small></div><button class="pl" data-snd="${k[6]}">▶</button>
+      <button class="tog ${prefOn(k[0]) ? "on" : ""}" data-kind="${k[0]}" aria-label="${k[1]}"></button></div>`).join("")}
+    <p class="note">Alert yang dimatikan tidak dihantar ke phone dan tidak berbunyi. Bunyi khas dimainkan bila app terbuka; bila phone dikunci, notifikasi guna bunyi default phone.</p>
     ${s.whatsapp || s.contact ? `<h3>Bantuan</h3>${s.contact ? `<p class="mute" style="margin-bottom:10px">${esc(s.contact)}</p>` : ""}
       ${s.whatsapp ? `<a class="btn bwa" target="_blank" rel="noopener" href="${waLink(s, "Salam admin, saya pelanggan " + s.brand + " (" + u.email + "). ")}">Chat WhatsApp admin</a>` : ""}` : ""}
     <button id="outBtn" class="btn b3" style="margin-top:28px">Log keluar</button>
@@ -535,6 +659,10 @@ function renderAcc(){
   const pb = $("pushBtn"); if (pb) pb.onclick = enablePush;
   $("sndBtn").onclick = () => { soundOn = !soundOn; localSet("fx_snd", soundOn ? "1" : "0"); renderAcc(); if (soundOn) play("signal"); };
   $("v-acc").querySelectorAll("[data-snd]").forEach((r) => r.onclick = () => { const o = soundOn; soundOn = true; play(r.dataset.snd); soundOn = o; });
+  $("v-acc").querySelectorAll("[data-kind]").forEach((t) => t.onclick = async () => {
+    const prefs = {...(me.prefs || {})}; prefs[t.dataset.kind] = prefOn(t.dataset.kind) ? 0 : 1;
+    t.classList.toggle("on"); try { const r = await post("/api/u/prefs", prefs); me.prefs = r.prefs; } catch (e) { toast(e.message); }
+  });
   $("outBtn").onclick = async () => { await post("/api/u/logout"); me = null; data = null; prev = null; tab = "sig"; boot(); };
 }
 async function enablePush(){

@@ -9,11 +9,15 @@ import SND_SIGNAL from "./snd/signal.m4a";
 import SND_TP from "./snd/tp.m4a";
 import SND_PROFIT from "./snd/profit.m4a";
 import SND_SL from "./snd/sl.m4a";
+import SND_LAYER from "./snd/layer.m4a";
+import SND_WARN from "./snd/warn.m4a";
+import SND_CUT from "./snd/cutearly.m4a";
+import SND_LOCK from "./snd/lock.m4a";
 import F300 from "./font/inter-300.woff2";
 import F400 from "./font/inter-400.woff2";
 import F500 from "./font/inter-500.woff2";
 import F600 from "./font/inter-600.woff2";
-const SOUNDS = { signal: SND_SIGNAL, tp: SND_TP, profit: SND_PROFIT, sl: SND_SL };
+const SOUNDS = { signal: SND_SIGNAL, tp: SND_TP, profit: SND_PROFIT, sl: SND_SL, layer: SND_LAYER, warn: SND_WARN, cutearly: SND_CUT, lock: SND_LOCK };
 const FONTS = { 300: F300, 400: F400, 500: F500, 600: F600 };
 import { safeEqual, hmac } from "./lib.js";
 export { Hub } from "./hub.js";
@@ -88,7 +92,7 @@ export default {
       if (path === "/") { await hub.setOrigin(url.origin); return html(APP); }
       if (path === "/admin") return html(ADMIN);
       if (path === "/sw.js") return new Response(SW, { headers: { "content-type": "text/javascript", ...HDR } });
-      let m = path.match(/^\/snd\/(signal|tp|profit|sl)\.m4a$/);
+      let m = path.match(/^\/snd\/(signal|tp|profit|sl|layer|warn|cutearly|lock)\.m4a$/);
       if (m) return new Response(SOUNDS[m[1]], { headers: { "content-type": "audio/mp4", "cache-control": "public, max-age=86400" } });
       m = path.match(/^\/font\/inter-(300|400|500|600)\.woff2$/);
       if (m) return new Response(FONTS[m[1]], { headers: { "content-type": "font/woff2", "cache-control": "public, max-age=604800" } });
@@ -153,6 +157,14 @@ export default {
     if (path === "/api/u/pay" && method === "POST") {
       const r = await hub.submitPayment(tok, await body(req));
       return r.status === 401 ? json({ error: "login" }, 401) : json(r, r.error ? 400 : 200);
+    }
+    if (path === "/api/u/prefs" && method === "POST") {
+      const r = await hub.savePrefs(tok, await body(req));
+      return r.status === 401 ? json({ error: "login" }, 401) : json(r);
+    }
+    if (path === "/api/u/candles" && method === "GET") {
+      const r = await hub.candles(tok, url.searchParams.get("tf"));
+      return r.status === 401 ? json({ error: "login" }, 401) : json(r);
     }
     if (path === "/api/u/push" && method === "POST") {
       const r = await hub.pushSubscribe(tok, (await body(req)).endpoint);
