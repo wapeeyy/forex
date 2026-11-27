@@ -1,0 +1,123 @@
+"use server";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { siteUrl, supabaseEnv } from "@/lib/supabase/env";
+import { hasErrors, safeNext, validateEmail, validateLogin, validateNewPassword, validateRegister } from "@/lib/validation";
+import type { FormState } from "./state";
+
+const NOT_CONFIGURED: FormState = { error: "Authentication is not configured on this deployment yet." };
+
+function authMessage(code: string | undefined, fallback: string): string {
+  switch (code) {
+    case "invalid_credentials": return "Incorrect email or password.";
+    case "email_not_confirmed": return "Please verify your email first. Check your inbox or resend the verification email.";
+    case "user_banned": return "This account has been disabled. Contact support.";
+    case "weak_password": return "Choose a stronger password.";
+    case "same_password": return "Your new password must be different from the old one.";
+    case "over_email_send_rate_limit":
+    case "over_request_rate_limit": return "Too many attempts. Please wait a minute and try again.";
+    default: return fallback;
+  }
+}
+
+const str = (fd: FormData, k: string) => String(fd.get(k) ?? "");
+
+export async function signUpAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (!supabaseEnv()) return NOT_CONFIGURED;
+  const input = { fullName: str(fd, "fullName"), email: str(fd, "email").trim().toLowerCase(), password: str(fd, "password"), confirm: str(fd, "confirm"), terms: fd.get("terms") === "on" };
+  const values = { fullName: input.fullName, email: input.email };
+  const fieldErrors = validateRegister(input);
+  if (hasErrors(fieldErrors)) return { fieldErrors, values };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signUp({
+    email: input.email,
+    password: input.password,
+    options: { data: { full_name: input.fullName.trim() }, emailRedirectTo: `${siteUrl()}/auth/callback?next=/app/dashboard` },
+  });
+  // Existing addresses get the same response as new ones (no account enumeration).
+  if (error && error.code !== "user_already_exists") {
+    if (error.code === "weak_password") return { fieldErrors: { password: authMessage(error.code, error.message) }, values };
+    return { error: authMessage(error.code, "We couldn't create your account. Please try again."), values };
+  }
+  redirect(`/verify-email?sent=1&email=${encodeURIComponent(input.email)}`);
+}
+
+export async function signInAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (!supabaseEnv()) return NOT_CONFIGURED;
+  const input = { email: str(fd, "email").trim().toLowerCase(), password: str(fd, "password") };
+  const values = { email: input.email };
+  const fieldErrors = validateLogin(input);
+  if (hasErrors(fieldErrors)) return { fieldErrors, values };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword(input);
+  if (error) {
+    return { error: authMessage(error.code, "Sign in failed. Please try again."), values: { ...values, code: error.code ?? "" } };
+  }
+  redirect(safeNext(str(fd, "next")));
+}
+
+export async function forgotPasswordAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (!supabaseEnv()) return NOT_CONFIGURED;
+  const email = str(fd, "email").trim().toLowerCase();
+  const err = validateEmail(email);
+  if (err) return { fieldErrors: { email: err }, values: { email } };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${siteUrl()}/auth/callback?next=/reset-password` });
+  if (error && (error.code === "over_email_send_rate_limit" || error.status === 429)) return { error: authMessage(error.code, ""), values: { email } };
+  // Same message whether or not the address exists.
+  return { ok: true, message: "If an account exists for that email, a reset link is on its way. The link expires in 1 hour." };
+}
+
+export async function resetPasswordAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (!supabaseEnv()) return NOT_CONFIGURED;
+  const password = str(fd, "password");
+  const fieldErrors = validateNewPassword(password, str(fd, "confirm"));
+  if (hasErrors(fieldErrors)) return { fieldErrors };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Your reset link has expired. Request a new one." };
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { error: authMessage(error.code, "Could not update your password.") };
+  // Sign out other sessions after a reset.
+  await supabase.auth.signOut({ scope: "others" });
+  redirect("/app/dashboard?password=updated");
+}
+
+export async function resendVerificationAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (!supabaseEnv()) return NOT_CONFIGURED;
+  const email = str(fd, "email").trim().toLowerCase();
+  const err = validateEmail(email);
+  if (err) return { fieldErrors: { email: err }, values: { email } };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${siteUrl()}/auth/callback?next=/app/dashboard` } });
+  if (error && (error.code === "over_email_send_rate_limit" || error.status === 429)) return { error: authMessage(error.code, ""), values: { email } };
+  return { ok: true, message: "If that address is waiting for verification, a new link has been sent.", values: { email } };
+}
+
+export async function changePasswordAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (!supabaseEnv()) return NOT_CONFIGURED;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user?.email) redirect("/login");
+  const current = str(fd, "current");
+  const password = str(fd, "password");
+  const fieldErrors = validateNewPassword(password, str(fd, "confirm"));
+  if (!current) fieldErrors.current = "Enter your current password";
+  if (hasErrors(fieldErrors)) return { fieldErrors };
+  // Re-authenticate before changing the password.
+  const { error: reauth } = await supabase.auth.signInWithPassword({ email: user.email, password: current });
+  if (reauth) return { fieldErrors: { current: "Current password is incorrect" } };
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { error: authMessage(error.code, "Could not update your password.") };
+  await supabase.auth.signOut({ scope: "others" });
+  return { ok: true, message: "Password updated. Other devices have been signed out." };
+}
+
+export async function signOutEverywhereAction(): Promise<void> {
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "global" });
+  redirect("/login?signed_out=1");
+}
+

@@ -2,11 +2,13 @@
 
 Premium trading platform for MetaTrader 5 — AUTO (EA control), INDICATOR and MANUAL modes.
 
-> **Status: Phase 1 — Foundation.** Public website, design system and API skeleton. **No live trading. No real data.**
-> See [`docs/PHASE-1-REPORT.md`](docs/PHASE-1-REPORT.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+> **Status: Phase 2 — Authentication & Database.** Supabase Auth (sign-up, email verification, login, reset), profiles, roles (owner/admin/customer),
+> RLS on every table, MT5 account metadata, admin user management. **No live trading. No broker connection.**
+> See [`docs/PHASE-2-REPORT.md`](docs/PHASE-2-REPORT.md), [`docs/AUTH-AND-DATABASE.md`](docs/AUTH-AND-DATABASE.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Run locally
-Requirements: Node 20+, Python 3.11+.
+Requirements: Node 20+, Python 3.11+, Docker (for the local Supabase stack).
+Full Phase 2 setup and test commands: [`docs/AUTH-AND-DATABASE.md` §9](docs/AUTH-AND-DATABASE.md#9-local-development--tests).
 
 ```bash
 # frontend
@@ -27,13 +29,17 @@ pytest
 ## Deploy the frontend (free, no terminal needed)
 1. vercel.com → Add New → Project → import `wapeeyy/forex`.
 2. **Root Directory**: `apex/apps/web`. Framework: Next.js. Deploy.
-3. Add `NEXT_PUBLIC_SITE_URL` = your Vercel URL under Settings → Environment Variables.
+3. Add `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` under Settings → Environment Variables.
+4. Configure Supabase as in [`docs/AUTH-AND-DATABASE.md` §8](docs/AUTH-AND-DATABASE.md#8-setting-up-hosted-supabase-owner-actions).
 
 ## Environment variables
 Copy `.env.example`. Only `NEXT_PUBLIC_*` values may reach the browser. Service-role keys, broker credentials and agent secrets stay server-side.
 
 ## Pages
-`/` `/product` `/features` `/pricing` `/about` `/faq` `/login` `/register` `/design-system`
+Public: `/` `/product` `/features` `/pricing` `/about` `/faq` `/design-system`
+Auth: `/login` `/register` `/forgot-password` `/reset-password` `/verify-email` `/unauthorized`
+Customer: `/app/dashboard` `/app/auto` `/app/indicator` `/app/manual` `/app/accounts` `/app/profile` `/app/settings`
+Admin: `/admin/dashboard` `/admin/users` `/admin/users/[id]` `/admin/settings`
 
 ## Safety rules baked in
 - EA shown as RUNNING only from a fresh, broker-connected heartbeat (`apps/web/lib/status.ts`).

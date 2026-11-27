@@ -1,6 +1,6 @@
 # APEX — Technical Architecture
 
-Status: **Phase 1 (Foundation) delivered.** Everything below Phase 1 is a design, not an implementation, and is labelled as such.
+Status: **Phase 1 (Foundation) and Phase 2 (Authentication & Database) delivered.** Phase 2 details: [AUTH-AND-DATABASE.md](AUTH-AND-DATABASE.md). Everything below Phase 1 is a design, not an implementation, and is labelled as such.
 
 ---
 
@@ -90,14 +90,17 @@ apex/
 ├── bridge/
 │   └── mql5/                     ApexBridge.mqh include + integration guide                    [Phase 5]
 ├── supabase/
-│   ├── migrations/               SQL schema + RLS                                              [Phase 2]
-│   └── tests/                    RLS isolation tests
+│   ├── migrations/               SQL schema + RLS                                              [Phase 2 ✔]
+│   ├── local/                    docker compose: Postgres + Auth + PostgREST + Mailpit         [Phase 2 ✔]
+│   └── tests/                    RLS + auth flow tests (pytest)                                [Phase 2 ✔]
 └── docs/                         architecture, phase reports, protocol, deployment
 ```
 
 ---
 
-## 3. Database design (to be implemented in Phase 2)
+## 3. Database design
+
+> Phase 2 implemented: profiles, user_roles, subscriptions, broker_accounts, audit_logs, notifications, risk_profiles — see AUTH-AND-DATABASE.md (the actual schema supersedes the draft below where they differ, e.g. roles live in `user_roles`, not `profiles`). The remaining tables are planned for later phases.
 
 All tables: `id uuid pk default gen_random_uuid()`, `created_at`, `updated_at`, RLS **enabled**.
 
@@ -171,8 +174,8 @@ Broker passwords: avoided entirely in the Mac/self-hosted model (the user logs i
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Repo structure, frontend setup, design system, homepage, responsive nav, public pages, API skeleton | **Done — see PHASE-1-REPORT.md** |
-| 2 | Supabase, auth, profiles, protected routes, schema, RLS + isolation tests | Next |
-| 3 | Dashboard UI with labelled demo data | — |
+| 2 | Supabase, auth, profiles, protected routes, schema, RLS + isolation tests | **Done (local Supabase stack) — see PHASE-2-REPORT.md; hosted project setup pending owner** |
+| 3 | Dashboard UI with labelled demo data | Next |
 | 4 | AUTO / INDICATOR / MANUAL interfaces | — |
 | 5 | Mac MT5 validation, read-only bridge, balance/equity/positions | — |
 | 6 | EA command system + confirmations | — |

@@ -1,23 +1,36 @@
-"""APEX API — Phase 1 skeleton.
+"""APEX API.
 
-Only health/meta endpoints exist in Phase 1. Auth (Phase 2), commands (Phase 6)
-and the agent channel (Phase 5/8) are added in their own phases.
+Phase 1: health/meta. Phase 2: authenticated user, profile, subscriptions (read),
+broker account metadata, notifications, admin user management.
 """
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import errors, supabase
 from .config import get_settings
+from .routers import admin, broker_accounts, me
 
 settings = get_settings()
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    await supabase.open_client()
+    yield
+    await supabase.close_client()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="APEX API",
     version=settings.version,
     docs_url="/docs" if settings.env != "production" else None,
     redoc_url=None,
 )
+errors.install(app)
 
 app.add_middleware(
     CORSMiddleware,
@@ -44,9 +57,9 @@ def health() -> dict:
 
 @app.get("/v1/meta", tags=["meta"])
 def meta() -> dict:
-    return {
-        "name": "APEX API",
-        "version": settings.version,
-        "phase": 1,
-        "live_trading_enabled": settings.live_trading_enabled,
-    }
+    return {"name": "APEX API", "version": settings.version, "phase": 2, "live_trading_enabled": settings.live_trading_enabled}
+
+
+app.include_router(me.router)
+app.include_router(broker_accounts.router)
+app.include_router(admin.router)

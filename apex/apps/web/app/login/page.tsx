@@ -1,35 +1,30 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthShell } from "@/components/site/auth-shell";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { LoginForm } from "@/components/auth/forms";
+import { Alert } from "@/components/ui/alert";
+import { safeNext } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "Log in" };
 
-export default function LoginPage() {
+const notices: Record<string, { tone: "success" | "error" | "warning" | "info"; text: string }> = {
+  signed_out: { tone: "success", text: "You have been signed out." },
+  disabled: { tone: "error", text: "This account has been disabled. Contact support if you think this is a mistake." },
+  not_configured: { tone: "warning", text: "Authentication is not configured on this deployment yet." },
+  session_expired: { tone: "info", text: "Your session expired. Please sign in again." },
+};
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
+  const key = sp.signed_out ? "signed_out" : sp.error;
+  const n = key ? notices[key] : undefined;
   return (
     <AuthShell
       title="Log in"
       subtitle="Access your APEX terminal."
       footer={<>No account yet? <Link href="/register" className="text-foreground underline-offset-4 hover:underline">Create one</Link></>}
     >
-      <form className="grid gap-5" aria-disabled="true">
-        <fieldset disabled className="grid gap-5">
-          <div className="grid gap-2">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" />
-          </div>
-          <div className="grid gap-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="password">Password</Label>
-              <span className="text-xs text-subtle">Forgot password?</span>
-            </div>
-            <Input id="password" name="password" type="password" autoComplete="current-password" />
-          </div>
-          <Button type="submit" size="lg">Log in</Button>
-        </fieldset>
-      </form>
+      <LoginForm next={sp.next ? safeNext(sp.next) : undefined} notice={n ? <Alert tone={n.tone}>{n.text}</Alert> : undefined} />
     </AuthShell>
   );
 }

@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 
-client = TestClient(app)
+client = TestClient(app).__enter__()
 
 
 def test_health_ok():
@@ -15,7 +15,7 @@ def test_meta_reports_live_trading_disabled_by_default():
     r = client.get("/v1/meta")
     assert r.status_code == 200
     body = r.json()
-    assert body["phase"] == 1
+    assert body["phase"] == 2
     assert body["live_trading_enabled"] is False
 
 

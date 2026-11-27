@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
+import { MarketingChrome } from "@/components/site/chrome";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -27,9 +28,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-foreground focus:px-3 focus:py-2 focus:text-background">
           Skip to content
         </a>
-        <SiteHeader />
+        <MarketingChrome><SiteHeader /></MarketingChrome>
         <main id="main">{children}</main>
-        <SiteFooter />
+        <MarketingChrome><SiteFooter /></MarketingChrome>
       </body>
     </html>
   );

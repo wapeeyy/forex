@@ -25,3 +25,32 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -r requirements-dev.txt
       - run: pytest -q
+  supabase-integration:
+    # Real Supabase components in Docker: RLS, auth flows, API authorization, browser E2E.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apex/apps/web/package-lock.json }
+      - name: Start local Supabase stack
+        working-directory: apex/supabase/local
+        run: |
+          python3 gen-env.py
+          docker compose up -d --wait
+          ./apply-migrations.sh
+      - name: DB / RLS / auth-flow tests
+        working-directory: apex/supabase/tests
+        run: pip install -r requirements.txt && pytest -q
+      - name: API tests
+        working-directory: apex/services/api
+        run: pip install -r requirements-dev.txt psycopg[binary]==3.2.9 && pytest -q
+      - name: Web E2E
+        working-directory: apex/apps/web
+        run: |
+          source ../../supabase/local/.env
+          printf "NEXT_PUBLIC_SITE_URL=http://localhost:3000\nNEXT_PUBLIC_SUPABASE_URL=http://localhost:54321\nNEXT_PUBLIC_SUPABASE_ANON_KEY=%s\n" "$ANON_KEY" > .env.local
+          npm ci && npx playwright install --with-deps chromium && npm i --no-save playwright
+          npm run build && (npm start &) && sleep 5
+          node tests/e2e/auth.mjs && node tests/e2e/smoke.mjs
