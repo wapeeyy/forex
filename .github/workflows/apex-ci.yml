@@ -1,0 +1,27 @@
+name: APEX CI
+on:
+  push:
+    paths: ["apex/**", ".github/workflows/apex-ci.yml"]
+  pull_request:
+    paths: ["apex/**"]
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apex/apps/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apex/apps/web/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+  api:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apex/services/api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
