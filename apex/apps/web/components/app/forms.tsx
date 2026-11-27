@@ -12,7 +12,7 @@ import type { Profile } from "@/lib/auth";
 
 const TIMEZONES = ["Asia/Kuala_Lumpur", "Asia/Singapore", "Asia/Jakarta", "Asia/Bangkok", "Asia/Dubai", "Asia/Tokyo", "Asia/Hong_Kong", "Europe/London", "Europe/Berlin", "America/New_York", "Australia/Sydney", "UTC"];
 
-export function ProfileForm({ profile, email }: { profile: Profile; email: string }) {
+export function ProfileForm({ profile, email, readOnly }: { profile: Profile; email: string; readOnly?: boolean }) {
   const [state, action] = useActionState(updateProfileAction, initialState);
   const v = state.values;
   const tz = TIMEZONES.includes(profile.timezone) ? TIMEZONES : [profile.timezone, ...TIMEZONES];
@@ -20,6 +20,8 @@ export function ProfileForm({ profile, email }: { profile: Profile; email: strin
     <form action={action} className="grid gap-5" noValidate>
       {state.ok && <Alert tone="success">{state.message}</Alert>}
       {state.error && <Alert tone="error">{state.error}</Alert>}
+      {readOnly && <Alert tone="warning">Your account is suspended, so your profile is read-only.</Alert>}
+      <fieldset disabled={readOnly} className="grid gap-5">
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Full name" name="fullName" autoComplete="name" defaultValue={v?.fullName ?? profile.full_name} error={state.fieldErrors?.fullName} />
         <Field label="Display name" name="displayName" defaultValue={v?.displayName ?? profile.display_name ?? ""} error={state.fieldErrors?.displayName} hint="Shown in the app. Optional." />
@@ -29,7 +31,8 @@ export function ProfileForm({ profile, email }: { profile: Profile; email: strin
         <SelectField label="Timezone" name="timezone" defaultValue={v?.timezone ?? profile.timezone} options={tz.map((t) => ({ value: t, label: t }))} error={state.fieldErrors?.timezone} />
         <Field className="sm:col-span-2" label="Avatar URL (optional)" name="avatarUrl" type="url" placeholder="https://…" defaultValue={v?.avatarUrl ?? profile.avatar_url ?? ""} error={state.fieldErrors?.avatarUrl} />
       </div>
-      <div><SubmitButton pendingText="Saving…">Save profile</SubmitButton></div>
+      <div><SubmitButton pendingText="Saving…" disabled={readOnly}>Save profile</SubmitButton></div>
+      </fieldset>
     </form>
   );
 }

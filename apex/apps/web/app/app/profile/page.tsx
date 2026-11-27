@@ -9,7 +9,7 @@ export default async function ProfilePage() {
   return (
     <>
       <PageHeader eyebrow="Account" title="Profile" description="Your personal details. Role, account status and subscription are managed by APEX and cannot be changed here." />
-      <div className="rounded-xl border border-border p-5 sm:p-7"><ProfileForm profile={ctx.profile} email={ctx.email} /></div>
+      <div className="rounded-xl border border-border p-5 sm:p-7"><ProfileForm profile={ctx.profile} email={ctx.email} readOnly={ctx.profile.account_status !== "ACTIVE"} /></div>
     </>
   );
 }

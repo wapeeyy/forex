@@ -19,6 +19,7 @@ function dbMessage(code?: string): string {
 
 export async function updateProfileAction(_: FormState, fd: FormData): Promise<FormState> {
   const ctx = await requireUser("/app/profile");
+  if (ctx.profile.account_status !== "ACTIVE") return { error: "Your account is restricted — changes are disabled while it is suspended." };
   const input = { fullName: str(fd, "fullName"), displayName: str(fd, "displayName"), phone: str(fd, "phone"),
     country: str(fd, "country").toUpperCase(), timezone: str(fd, "timezone"), avatarUrl: str(fd, "avatarUrl") };
   const fieldErrors = validateProfile(input, validTz);
@@ -52,6 +53,7 @@ export async function createBrokerAccountAction(_: FormState, fd: FormData): Pro
 
 export async function updateBrokerAccountAction(_: FormState, fd: FormData): Promise<FormState> {
   const ctx = await requireUser("/app/accounts");
+  if (ctx.profile.account_status !== "ACTIVE") return { error: "Your account is restricted — changes are disabled while it is suspended." };
   const id = str(fd, "id");
   const input = { brokerName: str(fd, "brokerName"), label: str(fd, "label"), number: "", type: str(fd, "type"), server: str(fd, "server") };
   const fieldErrors = validateBrokerAccount(input, false);
@@ -68,6 +70,7 @@ export async function updateBrokerAccountAction(_: FormState, fd: FormData): Pro
 
 export async function deleteBrokerAccountAction(fd: FormData): Promise<void> {
   const ctx = await requireUser("/app/accounts");
+  if (ctx.profile.account_status !== "ACTIVE") return;   // SUSPENDED = read-only (also enforced by RLS)
   const supabase = await createClient();
   await supabase.from("broker_accounts").delete().eq("id", str(fd, "id")).eq("user_id", ctx.userId);
   revalidatePath("/app/accounts");

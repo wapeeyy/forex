@@ -132,3 +132,53 @@ def test_admin_list_pagination(client, users):
     r = client.get("/api/v1/admin/users", headers=adm["h"], params={"limit": 1})
     assert r.status_code == 200 and len(r.json()["data"]) == 1 and r.json()["meta"]["total"] >= 1
     assert client.get("/api/v1/admin/users", headers=adm["h"], params={"limit": 1000}).status_code == 422
+
+
+# ---------- SUSPENDED = read-only (security correction) ----------
+def test_suspended_cannot_patch_profile(client, users):
+    a = users()
+    db_exec("update profiles set account_status='SUSPENDED' where id=%s", a["id"])
+    r = client.patch("/api/v1/profile", headers=a["h"], json={"full_name": "Changed"})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "account_restricted"
+    assert db_exec("select full_name from profiles where id=%s", a["id"])[0][0] == "Api Tester"
+
+
+def test_suspended_cannot_delete_broker_account(client, users):
+    a = users()
+    acc = client.post("/api/v1/broker-accounts", headers=a["h"], json=ACC).json()["data"]
+    db_exec("update profiles set account_status='SUSPENDED' where id=%s", a["id"])
+    r = client.delete(f"/api/v1/broker-accounts/{acc['id']}", headers=a["h"])
+    assert r.status_code == 403 and r.json()["error"]["code"] == "account_restricted"
+    assert db_exec("select count(*) from broker_accounts where id=%s", acc["id"])[0][0] == 1
+
+
+def test_suspended_can_still_read_permitted_data(client, users):
+    a = users()
+    acc = client.post("/api/v1/broker-accounts", headers=a["h"], json=ACC).json()["data"]
+    db_exec("update profiles set account_status='SUSPENDED' where id=%s", a["id"])
+    assert client.get("/api/v1/profile", headers=a["h"]).json()["data"]["account_status"] == "SUSPENDED"
+    assert client.get("/api/v1/users/me", headers=a["h"]).status_code == 200
+    assert client.get("/api/v1/broker-accounts", headers=a["h"]).json()["meta"]["total"] == 1
+    assert client.get(f"/api/v1/broker-accounts/{acc['id']}", headers=a["h"]).status_code == 200
+    assert client.get("/api/v1/subscriptions/me", headers=a["h"]).status_code == 200
+    assert client.get("/api/v1/notifications", headers=a["h"]).status_code == 200
+
+
+def test_disabled_blocked_from_profile_patch_and_delete(client, users):
+    a = users()
+    acc = client.post("/api/v1/broker-accounts", headers=a["h"], json=ACC).json()["data"]
+    db_exec("update profiles set account_status='DISABLED' where id=%s", a["id"])
+    for r in (client.patch("/api/v1/profile", headers=a["h"], json={"full_name": "x"}),
+              client.delete(f"/api/v1/broker-accounts/{acc['id']}", headers=a["h"]),
+              client.get("/api/v1/broker-accounts", headers=a["h"])):
+        assert r.status_code == 403 and r.json()["error"]["code"] == "account_disabled"
+    assert db_exec("select count(*) from broker_accounts where id=%s", acc["id"])[0][0] == 1
+
+
+def test_reactivated_customer_can_modify_again(client, users):
+    owner, a = users("owner"), users()
+    assert client.post(f"/api/v1/admin/users/{a['id']}/status", headers=owner["h"], json={"status": "SUSPENDED"}).status_code == 200
+    assert client.patch("/api/v1/profile", headers=a["h"], json={"full_name": "Nope"}).status_code == 403
+    assert client.post(f"/api/v1/admin/users/{a['id']}/status", headers=owner["h"], json={"status": "ACTIVE"}).status_code == 200
+    assert client.patch("/api/v1/profile", headers=a["h"], json={"full_name": "Yes"}).status_code == 200
+    db_exec("delete from user_roles where role='owner'")

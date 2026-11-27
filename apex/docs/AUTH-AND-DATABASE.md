@@ -42,9 +42,9 @@ FastAPI is the API for the future execution agents/mobile and enforces the same 
 | Sign out everywhere | `/app/settings` | `signOut({ scope: "global" })` with confirmation. |
 | PKCE (default Supabase templates) | `/auth/callback?code=…` | kept for compatibility. |
 
-Account status: `PENDING_VERIFICATION` (new) → `ACTIVE` (trigger on `auth.users.email_confirmed_at`) → `SUSPENDED` (read-only, banner) / `DISABLED` (banned in Auth, all sessions deleted, forced sign-out). Only admins/owner change status, always audited.
+Account status: `PENDING_VERIFICATION` (new) → `ACTIVE` (trigger on `auth.users.email_confirmed_at`) → `SUSPENDED` (**read-only**: can sign in and read own data; cannot edit profile, add/edit/delete MT5 accounts or change risk settings — enforced by RLS, API and UI) / `DISABLED` (banned in Auth, all sessions deleted, forced sign-out). Only admins/owner change status, always audited.
 
-## 3. Schema (migration `20261127000001_phase2_auth_foundation.sql`)
+## 3. Schema (migrations `20261127000001`–`20261127000003`)
 
 | Table | Purpose | Key constraints |
 |---|---|---|
@@ -79,10 +79,10 @@ All tables: `revoke all from anon, authenticated`, then minimal grants. Customer
 
 | Table | authenticated SELECT | INSERT | UPDATE (columns) | DELETE |
 |---|---|---|---|---|
-| profiles | own or admin | – | full_name, display_name, avatar_url, phone_number, country, timezone (own, not DISABLED) | – |
+| profiles | own or admin | – | full_name, display_name, avatar_url, phone_number, country, timezone (own + **ACTIVE**) | – |
 | user_roles | own or admin | – | – | – |
 | subscriptions | own or admin | – | – | – |
-| broker_accounts | own or admin | own + ACTIVE account | broker_name, account_label, account_type, server_name (own + ACTIVE) | own |
+| broker_accounts | own or admin | own + ACTIVE account | broker_name, account_label, account_type, server_name (own + ACTIVE) | own + **ACTIVE** |
 | audit_logs | admin | – | – | – |
 | notifications | own | – | is_read (own) | – |
 | risk_profiles | own or admin | own + ACTIVE (no admin_limits) | profile_name, risk_settings (own); admin_limits (admin only, trigger) | own |
@@ -90,6 +90,20 @@ All tables: `revoke all from anon, authenticated`, then minimal grants. Customer
 Privileged functions (`SECURITY DEFINER`, `search_path=''`, re-check role inside, audited):
 `admin_set_account_status`, `owner_set_admin`, `admin_list_users`, `admin_get_user`. `bootstrap_owner` and `write_audit` are not executable by any API role.
 No policy uses `USING (true)`.
+
+### Account status → what a customer can do
+
+| Action | ACTIVE | SUSPENDED | DISABLED | PENDING_VERIFICATION |
+|---|:-:|:-:|:-:|:-:|
+| Sign in | ✔ | ✔ | ✖ (banned in Auth) | ✖ (email not confirmed) |
+| Read own profile, roles, subscription, MT5 accounts, notifications | ✔ | ✔ | ✖ | ✖ |
+| Edit profile | ✔ | ✖ | ✖ | ✖ |
+| Add / edit / delete MT5 accounts | ✔ | ✖ | ✖ | ✖ |
+| Create / edit / delete risk profiles | ✔ | ✖ | ✖ | ✖ |
+| Mark notifications read | ✔ | ✔ | ✖ | ✖ |
+| Change password / sign out everywhere | ✔ | ✔ | ✖ | ✖ |
+
+Enforced in three layers: RLS (`is_active_account()` in the write policies — migration `20261127000003`), FastAPI (`require_active` → 403 `account_restricted`; DISABLED → 403 `account_disabled`) and the web app (server actions refuse, forms disabled, edit/remove controls hidden).
 
 ## 6. API (FastAPI, `services/api`)
 
@@ -100,10 +114,11 @@ Unknown body fields are rejected (422) — e.g. `role`, `account_status`, `passw
 |---|---|---|
 | GET | `/api/v1/users/me` | user |
 | GET | `/api/v1/users/me/roles` | user |
-| GET / PATCH | `/api/v1/profile` | user |
+| GET | `/api/v1/profile` | user |
+| PATCH | `/api/v1/profile` | user, **ACTIVE** |
 | GET | `/api/v1/subscriptions/me` | user |
 | GET / POST | `/api/v1/broker-accounts` | user (POST: ACTIVE) |
-| GET / PATCH / DELETE | `/api/v1/broker-accounts/{id}` | owner of the record (PATCH: ACTIVE) |
+| GET / PATCH / DELETE | `/api/v1/broker-accounts/{id}` | owner of the record (PATCH, DELETE: **ACTIVE**) |
 | GET | `/api/v1/notifications?unread_only&limit&offset` | user |
 | PATCH | `/api/v1/notifications/{id}/read` | owner of the record |
 | GET | `/api/v1/admin/users?q&limit&offset` | admin/owner |
@@ -147,13 +162,13 @@ python3 gen-env.py          # random local JWT secret + keys → .env (git-ignor
 docker compose up -d
 ./apply-migrations.sh
 
-# Database / RLS / Auth flow tests (49)
+# Database / RLS / Auth flow tests (56)
 pip install -r ../tests/requirements.txt && pytest ../tests -q
 
-# API tests (34; integration part needs the stack)
+# API tests (39; integration part needs the stack)
 cd ../../services/api && pip install -r requirements-dev.txt && pytest -q
 
-# Web: unit (38) + E2E (43 auth/RBAC, 63 public smoke)
+# Web: unit (38) + E2E (50 auth/RBAC, 63 public smoke)
 cd ../../apps/web
 printf "NEXT_PUBLIC_SITE_URL=http://localhost:3000\nNEXT_PUBLIC_SUPABASE_URL=http://localhost:54321\nNEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY from supabase/local/.env>\n" > .env.local
 npm test && npm run build && npm start &

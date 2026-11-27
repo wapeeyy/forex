@@ -32,11 +32,11 @@ a **real local Supabase stack** (supabase/postgres 15.8, GoTrue v2.177, PostgRES
 ## 4. Tests actually executed (this environment, local Supabase stack)
 | Suite | Result |
 |---|---|
-| `supabase/tests` — RLS, privileges, constraints, triggers (31) + Auth flows via GoTrue/Mailpit (18) | ✅ **49 / 49** |
-| `services/api` — JWT unit (15) + API integration with real tokens (14) + meta (5) | ✅ **34 / 34** |
+| `supabase/tests` — RLS, privileges, constraints, triggers (38) + Auth flows via GoTrue/Mailpit (18) | ✅ **56 / 56** |
+| `services/api` — JWT unit (15) + API integration with real tokens (19) + meta (5) | ✅ **39 / 39** |
 | `apps/web` vitest — validation, status rules, components | ✅ **38 / 38** |
 | `apps/web` typecheck + production build | ✅ |
-| `tests/e2e/auth.mjs` — Playwright, iPhone 15 Pro + desktop, real stack | ✅ **43 / 43** |
+| `tests/e2e/auth.mjs` — Playwright, iPhone 15 Pro + desktop, real stack | ✅ **50 / 50** |
 | `tests/e2e/smoke.mjs` — public pages | ✅ **63 / 63** |
 
 **Bugs found by these tests and fixed:**
@@ -60,3 +60,22 @@ No MFA, no CAPTCHA, no email change flow, Supabase default rate limits only, loc
 
 ## 8. Next
 Phase 3 — trading dashboard UI (with clearly labelled demo data until the bridge connects). Not started.
+
+## 9. Security correction — SUSPENDED accounts are read-only
+
+**Problem (found in review):** documentation said SUSPENDED = read-only, but
+(1) `profiles_update_own` only excluded DISABLED, so suspended users could edit their profile (RLS + `PATCH /api/v1/profile`);
+(2) `broker_accounts_delete_own` explicitly allowed SUSPENDED (RLS + `DELETE /api/v1/broker-accounts/{id}`).
+
+**Fix:**
+- New migration `supabase/migrations/20261127000003_suspended_accounts_read_only.sql` (the applied 000001 migration was not rewritten):
+  both policies now require `is_active_account()`; profiles `WITH CHECK` also requires it. SELECT policies unchanged.
+- API: `PATCH /api/v1/profile` and `DELETE /api/v1/broker-accounts/{id}` now depend on `require_active` → 403 `account_restricted`.
+- Web: `updateProfileAction`, `updateBrokerAccountAction`, `deleteBrokerAccountAction` refuse non-ACTIVE accounts; profile form is read-only with a notice; MT5 edit/remove controls were already hidden.
+- Admin/owner rules unchanged (they act through SECURITY DEFINER functions). No policy was loosened.
+
+**Proof the tests detect the bug:** with the old policies temporarily restored, 4 new DB tests failed; with the old API routers
+temporarily restored, 3 new API tests failed. With the fix, all suites pass (numbers above).
+
+**Deliberately still allowed for SUSPENDED:** marking own notifications as read, changing password and signing out
+(security/self-service actions, not account data). Change these if you want a stricter policy.

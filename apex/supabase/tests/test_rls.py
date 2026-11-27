@@ -346,3 +346,93 @@ def test_deleting_user_cascades_private_data_and_keeps_audit(db, make_user, http
         assert scalar(cur, "select count(*) from profiles where id=%s", a["id"]) == 0
         assert scalar(cur, "select count(*) from broker_accounts where user_id=%s", a["id"]) == 0
         assert scalar(cur, "select count(*) from audit_logs where resource_id=%s", a["id"]) >= 1
+
+
+# ---------- SUSPENDED accounts are read-only (migration 20261127000003) ----------
+def _set_status(db, uid, status):
+    with db.cursor() as cur:
+        cur.execute("update profiles set account_status=%s where id=%s", (status, uid))
+
+
+def test_suspended_cannot_update_own_profile(db, make_user):
+    a = make_user()
+    _set_status(db, a["id"], "SUSPENDED")
+    with as_user(db, a["id"]) as cur:
+        cur.execute("update profiles set full_name='changed while suspended' where id=%s", (a["id"],))
+        assert cur.rowcount == 0
+    with db.cursor() as cur:
+        assert scalar(cur, "select full_name from profiles where id=%s", a["id"]) == "Test User"
+
+
+def test_suspended_cannot_delete_own_broker_account(db, make_user):
+    a = make_user()
+    with as_user(db, a["id"]) as cur:
+        acc = scalar(cur, BA, a["id"], "60606060")
+    _set_status(db, a["id"], "SUSPENDED")
+    with as_user(db, a["id"]) as cur:
+        cur.execute("delete from broker_accounts where id=%s", (acc,))
+        assert cur.rowcount == 0
+    with db.cursor() as cur:
+        assert scalar(cur, "select count(*) from broker_accounts where id=%s", acc) == 1
+
+
+def test_suspended_can_still_read_own_data(db, make_user):
+    a = make_user()
+    with as_user(db, a["id"]) as cur:
+        scalar(cur, BA, a["id"], "61616161")
+    with db.cursor() as cur:
+        cur.execute("insert into notifications (user_id,title,message,notification_type) values (%s,'T','M','ACCOUNT')", (a["id"],))
+        cur.execute("insert into subscriptions (user_id, plan_name, status) values (%s,'standard','ACTIVE')", (a["id"],))
+    _set_status(db, a["id"], "SUSPENDED")
+    with as_user(db, a["id"]) as cur:
+        assert scalar(cur, "select account_status::text from profiles where id=%s", a["id"]) == "SUSPENDED"
+        assert scalar(cur, "select count(*) from broker_accounts") == 1
+        assert scalar(cur, "select count(*) from notifications") == 1
+        assert scalar(cur, "select count(*) from subscriptions") == 1
+        assert scalar(cur, "select count(*) from user_roles") == 1
+
+
+def test_disabled_cannot_update_profile_or_delete_accounts(db, make_user):
+    a = make_user()
+    with as_user(db, a["id"]) as cur:
+        acc = scalar(cur, BA, a["id"], "62626262")
+    _set_status(db, a["id"], "DISABLED")
+    with as_user(db, a["id"]) as cur:
+        cur.execute("update profiles set full_name='x' where id=%s", (a["id"],)); assert cur.rowcount == 0
+        cur.execute("delete from broker_accounts where id=%s", (acc,)); assert cur.rowcount == 0
+
+
+def test_active_customer_can_still_update_profile_and_delete_account(db, make_user):
+    a = make_user()
+    with as_user(db, a["id"]) as cur:
+        acc = scalar(cur, BA, a["id"], "63636363")
+        cur.execute("update profiles set full_name='Still Works' where id=%s", (a["id"],)); assert cur.rowcount == 1
+        cur.execute("delete from broker_accounts where id=%s", (acc,)); assert cur.rowcount == 1
+
+
+def test_admin_path_intact_and_reactivation_restores_writes(db, make_user):
+    adm, c = make_user(), make_user()
+    grant_role(db, adm["id"], "admin")
+    with as_user(db, adm["id"]) as cur:
+        cur.execute("select admin_set_account_status(%s, 'SUSPENDED', 'review')", (c["id"],))
+    with as_user(db, c["id"]) as cur:
+        cur.execute("update profiles set full_name='blocked' where id=%s", (c["id"],)); assert cur.rowcount == 0
+    with as_user(db, adm["id"]) as cur:
+        cur.execute("select admin_set_account_status(%s, 'ACTIVE', 'cleared')", (c["id"],))
+    with as_user(db, c["id"]) as cur:
+        cur.execute("update profiles set full_name='allowed again' where id=%s", (c["id"],)); assert cur.rowcount == 1
+    # admin still cannot edit a customer's profile fields directly (no admin UPDATE policy exists)
+    with as_user(db, adm["id"]) as cur:
+        cur.execute("update profiles set full_name='admin edit' where id=%s", (c["id"],)); assert cur.rowcount == 0
+
+
+def test_suspended_policy_definitions(db):
+    """Guards against a future migration silently reverting the correction."""
+    with db.cursor() as cur:
+        cur.execute("select policyname, coalesce(qual,'') || ' ' || coalesce(with_check,'') from pg_policies "
+                    "where schemaname='public' and policyname in ('profiles_update_own','broker_accounts_delete_own')")
+        rows = dict(cur.fetchall())
+    assert set(rows) == {"profiles_update_own", "broker_accounts_delete_own"}
+    for name, expr in rows.items():
+        assert "is_active_account" in expr, name
+        assert "SUSPENDED" not in expr, name

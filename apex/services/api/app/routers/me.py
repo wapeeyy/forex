@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from ..auth import CurrentUser, current_user, ok, page_params
+from ..auth import CurrentUser, current_user, ok, page_params, require_active
 from ..errors import ApiError
 from ..schemas import ProfileUpdate
 
@@ -27,7 +27,7 @@ async def get_profile(user: CurrentUser = Depends(current_user)):
 
 
 @router.patch("/profile")
-async def update_profile(body: ProfileUpdate, user: CurrentUser = Depends(current_user)):
+async def update_profile(body: ProfileUpdate, user: CurrentUser = Depends(require_active)):   # SUSPENDED = read-only
     patch = body.model_dump(exclude_unset=True)
     if not patch:
         raise ApiError(422, "validation_error", "No fields to update")

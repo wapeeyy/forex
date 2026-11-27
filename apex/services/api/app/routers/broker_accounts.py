@@ -40,6 +40,6 @@ async def update_account(account_id: UUID, body: BrokerAccountUpdate, user: Curr
 
 
 @router.delete("/{account_id}", status_code=204)
-async def delete_account(account_id: UUID, user: CurrentUser = Depends(current_user)):
+async def delete_account(account_id: UUID, user: CurrentUser = Depends(require_active)):   # SUSPENDED = read-only
     await user.db.delete("broker_accounts", {"id": f"eq.{account_id}", "user_id": f"eq.{user.id}"})
     return Response(status_code=204)

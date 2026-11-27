@@ -245,7 +245,16 @@ try {
   check(await cp.getByText("Your account is suspended").isVisible(), "suspended customer sees banner");
   await cp.goto(`${BASE}/app/accounts`);
   check(await cp.getByRole("button", { name: "Add account" }).isDisabled(), "suspended customer cannot add accounts");
+  check(await cp.getByRole("button", { name: /^Remove / }).count() === 0, "suspended customer has no delete/remove control");
+  check(await cp.getByRole("button", { name: /^Edit / }).count() === 0, "suspended customer has no edit control");
+  check(await cp.getByText("XAU main").first().isVisible(), "suspended customer can still read own MT5 accounts");
   await shot(cp, "iphone-suspended");
+  await cp.goto(`${BASE}/app/profile`);
+  check(await cp.getByText("profile is read-only").isVisible(), "suspended profile shows read-only notice");
+  check(await cp.locator("#fullName").isDisabled(), "suspended profile fields disabled");
+  check(await cp.getByRole("button", { name: "Save profile" }).isDisabled(), "suspended profile save disabled");
+  check(await cp.locator("#fullName").inputValue() === "Wafi Test", "suspended customer can still read own profile");
+  await shot(cp, "iphone-suspended-profile");
 
   // disable → forced out
   await page.reload();
