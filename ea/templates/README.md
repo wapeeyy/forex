@@ -1,5 +1,9 @@
 # Buat EA baru dari template APEX
 
+> **Ini SATU-SATUNYA cara membuat EA baru.** Setiap `.mq5` di bawah `ea/` diperiksa oleh CI
+> (`apex/services/api/tests/test_repo_guards.py`): hook mesti ada, setiap entri mesti melalui `ApexEntriesAllowed`,
+> SAFE_STOP dikendalikan, dan penanda `APEX: JANGAN buang` dari template mesti kekal. EA yang tidak patuh = CI gagal.
+
 Template: `ApexEA_Template.mq5`. Hook: `apex/bridge/mql5/ApexEaHook.mqh`.
 
 ## Langkah di MetaEditor

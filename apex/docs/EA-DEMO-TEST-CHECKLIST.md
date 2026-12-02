@@ -34,7 +34,29 @@
 ## 5. No EA ack
 - [ ] Remove the EA (keep the bridge) → send PAUSE → after ~30 s the command shows **FAILED – EA did not apply it**, never Confirmed.
 
-## 6. Legacy panel
-- [ ] Legacy web panel is gone: no `/api/ea/sync` requests in the Experts log; an old `WSS_<login>_WEB_PAUSE` GlobalVariable is deleted on start (F3 list).
+## 6. Legacy panel cannot trade
+- [ ] EA inputs (F7 on the chart): there is **no** `UseWebPanel`, `WebURL` or `WebKey`.
+- [ ] Experts / Journal log over 10 minutes: **no** requests to `/api/ea/sync` or to `*.workers.dev`.
+- [ ] F3 (Global Variables): no `WSS_<login>_WEB_PAUSE` after the EA starts (deleted on init).
+- [ ] From a computer, open the old panel URL `https://forex.<subdomain>.workers.dev/admin` (from
+      `apex/docs/LEGACY-PANEL-SHUTDOWN.md`): it must show a Cloudflare error (worker deleted). If it still loads, STOP and do the shutdown guide first.
+- [ ] Optional, only if the old worker is still up: `curl -X POST https://forex.<subdomain>.workers.dev/api/ea/sync` → must not return `OK`/`CMD|…`.
+      In MT5 nothing changes: **no new position, no close**.
+- [ ] Tools → Options → Expert Advisors → WebRequest list: the old `workers.dev` URL is removed.
+
+## 7. Licence check (only after patch 0003 is approved — skip otherwise)
+- [ ] Flag `ea_licensing` OFF: `GET /v1/agent/license?ea=PAATIK_APEX_SCALP_16` → `enforced=false`; EA trades normally.
+- [ ] (Owner, demo only) flag ON with no subscription: log `APEX: lesen EA tiada / tamat`; **no new entries**; positions managed. Turn the flag OFF again.
+
+## Results (fill in — the live trading gate stays NOT READY until this is complete)
+| Step | Date | MT5 build | Demo login | Pass/Fail | Evidence (screenshot file) |
+|---|---|---|---|---|---|
+| Setup |  |  |  |  |  |
+| 1 PAUSE |  |  |  |  |  |
+| 2 SAFE_STOP |  |  |  |  |  |
+| 3 RESUME |  |  |  |  |  |
+| 4 Kill connection |  |  |  |  |  |
+| 5 No EA ack |  |  |  |  |  |
+| 6 Legacy panel |  |  |  |  |  |
 
 Record: date, MT5 build, demo login, screenshots of the app history + Experts log for each step.

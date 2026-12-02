@@ -14,25 +14,31 @@ Lost phone: the owner removes the factor in Supabase Dashboard → Authenticatio
 Recovery codes are not implemented (Supabase has none). **Owner should enrol two authenticator apps** (for example a phone and a password manager).
 
 ## 2. CAPTCHA (Cloudflare Turnstile)
-- Widget on sign-up, login and forgot-password. It appears only when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set.
+- Widget on sign-up, login, forgot-password and resend-verification. It appears only when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set.
 - The token is verified by **Supabase Auth**, not by the app, so direct calls to the Auth API are protected too.
   Setup: Supabase Dashboard → Authentication → Attack Protection → enable CAPTCHA → Turnstile → paste the **secret key**.
   The secret key never goes into the web app.
 - Turn on both settings together. If Supabase CAPTCHA is on but the site key is missing, every login fails.
 - The CSP allows `challenges.cloudflare.com` only when the site key is set.
 
-## 3. Private beta invite
-- `APEX_BETA_INVITE_ONLY=true` with `APEX_BETA_INVITE_CODES=code1,code2` (server only, codes of 6+ characters, constant-time compare).
-- If the flag is on and no codes are set, sign-up is closed (fail closed).
-- Limit: this is checked in the web app. Someone with the public anon key could call the Supabase sign-up API directly
-  (CAPTCHA still applies). For strict invite-only, also set Authentication → **Allow new users to sign up = off** and invite
-  users from the dashboard, or add a "before user created" Auth hook. That needs an owner decision.
+## 3. Private beta invite (enforced in the database)
+- DB flag `beta_invite_only` (default OFF) + `BEFORE INSERT` trigger on `auth.users` (migration `20261202000012`).
+  With the flag ON, **any** new user — public sign-up or dashboard/admin API — needs `user_metadata.invite_code` matching an
+  active invite (SHA-256 hash, `max_uses`, `expires_at`, `revoked_at`). Otherwise Auth returns an error and no account exists.
+  The code is stripped from stored metadata.
+- Invites: `select admin_create_invite('<code 10+ chars>', 'label', <max_uses>, <expires_at>)` as admin (aal2); `admin_revoke_invite(id)`.
+- Web: `APEX_BETA_INVITE_ONLY=true` shows the invite field (UX only). Keep it in sync with the DB flag.
 
 ## 4. Sentry
 - Web (`@sentry/nextjs`): `NEXT_PUBLIC_SENTRY_DSN`. API (`sentry-sdk`): `APEX_SENTRY_DSN`. Both are off when empty.
 - No PII: `sendDefaultPii=false`. Headers, cookies, request bodies and query strings are stripped. The user is reduced to an id.
   Token, password and cookie breadcrumb fields are scrubbed. No tracing, no session replay.
 - No source-map upload yet. That would need `SENTRY_AUTH_TOKEN` in CI as a secret, which is an owner decision.
+
+## 4b. Rate limits
+Web auth actions (per IP + per email / factor), API `/api/v1` (per IP), `/v1/agent/*` (per token prefix; per IP for bad tokens),
+heartbeat min interval. Shared via Upstash Redis REST when configured, else per instance. Behind a proxy run uvicorn with
+`--proxy-headers`. `APEX_AUTH_RATE_LIMIT_SCALE` is for CI only.
 
 ## 5. CI (`.github/workflows/apex-ci.yml`)
 1. **Safety**: the live flag is never `true` in env/config files, there is no `NEXT_PUBLIC_*SERVICE_ROLE*`, and no `.env*` files are committed.
