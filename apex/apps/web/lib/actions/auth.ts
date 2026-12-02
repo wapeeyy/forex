@@ -111,8 +111,11 @@ export async function resendVerificationAction(_: FormState, fd: FormData): Prom
   const email = str(fd, "email").trim().toLowerCase();
   const err = validateEmail(email);
   if (err) return { fieldErrors: { email: err }, values: { email } };
+  const cap = captcha(fd);
+  if (cap.error) return { error: cap.error, values: { email } };
   const supabase = await createClient();
-  const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${siteUrl()}/auth/callback?next=/app/dashboard` } });
+  const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${siteUrl()}/auth/callback?next=/app/dashboard`, captchaToken: cap.token } });
+  if (error?.code === "captcha_failed") return { error: CAPTCHA_FAILED, values: { email } };
   if (error && (error.code === "over_email_send_rate_limit" || error.status === 429)) return { error: authMessage(error.code, ""), values: { email } };
   return { ok: true, message: "If that address is waiting for verification, a new link has been sent.", values: { email } };
 }

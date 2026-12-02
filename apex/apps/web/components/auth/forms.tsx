@@ -141,6 +141,7 @@ export function ResendVerificationForm({ email }: { email?: string }) {
       {state.error && <Alert tone="error">{state.error}</Alert>}
       <Field label="Email" name="email" type="email" autoComplete="email" inputMode="email" defaultValue={state.values?.email ?? email}
         error={state.fieldErrors?.email} required />
+      <Turnstile resetKey={state} />
       <SubmitButton variant="outline" size="lg" pendingText="Sending…">Resend verification email</SubmitButton>
     </form>
   );
