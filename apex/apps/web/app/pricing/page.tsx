@@ -31,7 +31,7 @@ export default function PricingPage() {
       <PageHero
         eyebrow="Pricing"
         title="Simple plans in Ringgit."
-        description="Monthly or yearly — yearly is 10 months' price for 12 months. Payments open after the private beta and will run through a licensed payment provider; APEX never stores card details."
+        description="Monthly or yearly — yearly is 10 months' price for 12 months. Payments open after early access and will run through a licensed payment provider; APEX never stores card details."
       />
       <Section>
         <Container className="grid gap-6 md:grid-cols-2">
@@ -60,7 +60,7 @@ export default function PricingPage() {
                 ))}
               </ul>
               <Button asChild className="mt-10" size="lg" variant={p.tag ? "primary" : "outline"}>
-                <Link href="/register">Join the private beta</Link>
+                <Link href="/register">Get early access</Link>
               </Button>
             </div>
           ))}
@@ -78,7 +78,7 @@ export default function PricingPage() {
             </p>
           </div>
           <p className="mt-10 text-sm leading-relaxed text-subtle">
-            Payments are not open yet — nothing is charged during the private beta. Subscription gives access to software only and does not include
+            Payments are not open yet — nothing is charged during early access. Subscription gives access to software only and does not include
             trading signals, advice or account management. Trading involves significant risk of loss.
           </p>
         </Container>

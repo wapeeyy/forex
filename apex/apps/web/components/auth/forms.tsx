@@ -71,7 +71,7 @@ export function RegisterForm({ inviteOnly = false }: { inviteOnly?: boolean }) {
       {state.error && <Alert tone="error">{state.error}</Alert>}
       {inviteOnly && (
         <Field label="Invite code" name="invite" autoComplete="off" defaultValue={state.values?.invite} error={state.fieldErrors?.invite}
-          hint="APEX is invite-only during the private beta." required />
+          hint="APEX is invite-only during early access." required />
       )}
       <Field label="Full name" name="fullName" autoComplete="name" defaultValue={state.values?.fullName} error={state.fieldErrors?.fullName} required />
       <Field label="Email" name="email" type="email" autoComplete="email" inputMode="email" placeholder="you@example.com"

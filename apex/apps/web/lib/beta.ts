@@ -16,7 +16,7 @@ export function inviteOnly(): boolean {
 export function checkInvite(code: string): string {
   if (!inviteOnly()) return "";
   const c = code.trim();
-  if (!c) return "APEX is invite-only during the beta. Enter your invite code.";
+  if (!c) return "APEX is invite-only during early access. Enter your invite code.";
   if (c.length < 10 || c.length > 80) return "That invite code is not valid.";
   return "";
 }
