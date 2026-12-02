@@ -1,69 +1,96 @@
 import Link from "next/link";
-import { BarChart3, Bell, CheckCircle2, Wallet } from "lucide-react";
+import { FlaskConical, Radio, Wallet } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/app/page-parts";
+import { AccountPanel } from "@/components/dashboard/account-panel";
+import { ActivityFeed } from "@/components/dashboard/activity";
+import { SystemStatus, type SystemCheck } from "@/components/dashboard/system-status";
+import { DemoLabel } from "@/components/site/demo-label";
+import { Sparkline } from "@/components/site/sparkline";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
 import { markNotificationReadAction } from "@/lib/actions/app";
+import { loadAccounts, loadActivity } from "@/lib/trading/data";
+import { demoAccounts, demoActivity, demoCurve } from "@/lib/trading/demo";
+import { freshness } from "@/lib/trading/metrics";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Dashboard" };
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ verified?: string; password?: string }> }) {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ verified?: string; password?: string; view?: string }> }) {
   const sp = await searchParams;
   const ctx = await requireUser();
-  const supabase = await createClient();
-  const [{ count: accounts }, { data: subs }, { data: notes }] = await Promise.all([
-    supabase.from("broker_accounts").select("id", { count: "exact", head: true }).eq("user_id", ctx.userId),
-    supabase.from("subscriptions").select("plan_name,status,expires_at").eq("user_id", ctx.userId).order("created_at", { ascending: false }).limit(1),
-    supabase.from("notifications").select("id,title,message,created_at").eq("user_id", ctx.userId).eq("is_read", false).order("created_at", { ascending: false }).limit(5),
-  ]);
-  const sub = subs?.[0];
+  const demo = sp.view === "demo";
+  const now = Date.now();
   const first = (ctx.profile.display_name || ctx.profile.full_name || "").split(" ")[0];
 
-  const tiles = [
-    { k: "Account status", v: ctx.profile.account_status.replace("_", " "), tone: ctx.profile.account_status === "ACTIVE" ? "text-positive" : "text-warning" },
-    { k: "Email", v: ctx.profile.email_verified_at ? "Verified" : "Not verified" },
-    { k: "Trading accounts", v: String(accounts ?? 0) },
-    { k: "Subscription", v: sub ? `${sub.plan_name.replace("_", " ")} · ${sub.status}` : "None" },
+  const { accounts, error } = demo ? { accounts: demoAccounts(now), error: false } : await loadAccounts(ctx.userId);
+  const activity = demo ? demoActivity(now) : await loadActivity(ctx.userId);
+  const withData = accounts.filter((a) => a.snapshot);
+  const freshCount = withData.filter((a) => freshness(a.snapshot, now) === "fresh").length;
+
+  const checks: SystemCheck[] = [
+    { name: "Account", state: ctx.profile.account_status === "ACTIVE" ? "ok" : "down", detail: ctx.profile.account_status.replace("_", " ").toLowerCase() },
+    { name: "APEX services", state: error ? "down" : "ok", detail: error ? "Could not load your data" : "Database reachable" },
+    { name: "MT5 bridge", state: demo ? "idle" : withData.length === 0 ? "idle" : freshCount === withData.length ? "ok" : "down",
+      detail: demo ? "Demo preview" : withData.length === 0 ? "No heartbeat received yet" : `${freshCount}/${withData.length} account(s) reporting` },
+    { name: "Live trading", state: "idle", detail: "Disabled on this platform" },
   ];
 
   return (
     <>
       {sp.verified && <Alert tone="success" className="mb-6">Email verified — your account is active.</Alert>}
       {sp.password === "updated" && <Alert tone="success" className="mb-6">Password updated. Other sessions were signed out.</Alert>}
-      <PageHeader eyebrow="Dashboard" title={first ? `Welcome, ${first}.` : "Welcome."} description="Your APEX account at a glance. All figures below come from your account record — nothing is simulated." />
+      <PageHeader
+        eyebrow="Dashboard"
+        title={first ? `Welcome, ${first}.` : "Welcome."}
+        description={demo ? "You are looking at a demo preview. None of these numbers come from a broker." : "Live view of your connected MT5 accounts. Numbers appear only when the APEX Bridge reports them."}
+        actions={
+          <nav aria-label="Dashboard view" className="inline-flex rounded-lg border border-border p-1 text-sm">
+            <Link href="/app/dashboard" aria-current={!demo ? "page" : undefined} className={cn("rounded-md px-3 py-1.5", !demo ? "bg-surface-2 text-foreground" : "text-muted hover:text-foreground")}>Live</Link>
+            <Link href="/app/dashboard?view=demo" aria-current={demo ? "page" : undefined} className={cn("rounded-md px-3 py-1.5", demo ? "bg-surface-2 text-foreground" : "text-muted hover:text-foreground")}>Demo preview</Link>
+          </nav>
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-4">
-        {tiles.map((t) => (
-          <div key={t.k} className="bg-background p-4 sm:p-5">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-subtle">{t.k}</p>
-            <p className={`mt-2 text-base font-medium capitalize sm:text-lg ${t.tone ?? ""}`}>{t.v.toLowerCase()}</p>
-          </div>
-        ))}
-      </div>
+      {demo && (
+        <div role="note" data-demo-banner className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-warning/30 bg-warning/[0.07] px-4 py-3 text-sm text-warning">
+          <FlaskConical className="size-4" aria-hidden /> <strong className="font-semibold">Demo data — not live.</strong> Simulated values to preview the layout. No broker is connected.
+        </div>
+      )}
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1.3fr_1fr]">
-        <EmptyState icon={BarChart3} title="Trading dashboard arrives in Phase 3"
-          action={<Button asChild variant="outline"><Link href="/app/accounts"><Wallet /> Add a trading account</Link></Button>}>
-          Balance, equity, P/L and positions will appear here once an MT5 account is connected through the APEX Bridge. APEX never shows invented trading figures.
-        </EmptyState>
-        <section className="rounded-xl border border-border">
-          <h2 className="flex items-center gap-2 border-b border-border px-5 py-4 text-sm font-semibold"><Bell className="size-4" aria-hidden /> Notifications</h2>
-          {notes?.length ? (
-            <ul>
-              {notes.map((n) => (
-                <li key={n.id} className="flex items-start justify-between gap-3 border-b border-border px-5 py-4 last:border-b-0">
-                  <div className="min-w-0"><p className="text-sm font-medium">{n.title}</p><p className="mt-1 text-xs text-muted">{n.message}</p></div>
-                  <form action={markNotificationReadAction}><input type="hidden" name="id" value={n.id} />
-                    <Button size="sm" variant="ghost" aria-label="Mark as read"><CheckCircle2 /></Button></form>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="px-5 py-10 text-center text-sm text-subtle">You&apos;re all caught up.</p>
+      <SystemStatus checks={checks} />
+
+      <div className="mt-8 grid gap-6 xl:grid-cols-[1fr_340px]">
+        <div className="grid min-w-0 gap-6">
+          {error && <Alert tone="error">Couldn&apos;t load your trading accounts. Refresh to try again.</Alert>}
+          {!error && accounts.length === 0 && (
+            <EmptyState icon={Wallet} title="No trading accounts yet"
+              action={<div className="flex flex-wrap justify-center gap-2"><Button asChild variant="outline"><Link href="/app/accounts">Add an MT5 account</Link></Button><Button asChild variant="ghost"><Link href="/app/dashboard?view=demo">See demo preview</Link></Button></div>}>
+              Register an MT5 account to start. Balance, equity and positions show up once the APEX Bridge connects.
+            </EmptyState>
           )}
-        </section>
+          {accounts.map((a) => <AccountPanel key={a.id} account={a} now={now} />)}
+          {demo && (
+            <section className="rounded-xl border border-border">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5"><h2 className="text-sm font-semibold">Equity (demo)</h2><DemoLabel /></div>
+              <div className="px-2 py-4"><Sparkline data={demoCurve()} className="h-40 w-full" /></div>
+            </section>
+          )}
+          {!demo && accounts.length > 0 && withData.length === 0 && (
+            <EmptyState icon={Radio} title="No live data yet">
+              Equity history, win rate and drawdown need data from the APEX Bridge. Nothing is estimated in the meantime.
+            </EmptyState>
+          )}
+        </div>
+        <aside className="min-w-0">
+          <section className="rounded-xl border border-border">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5"><h2 className="text-sm font-semibold">Activity</h2>{demo && <DemoLabel />}</div>
+            <ActivityFeed items={activity} now={now} action={demo ? undefined : (id) => (
+              <form action={markNotificationReadAction}><input type="hidden" name="id" value={id} /><Button size="sm" variant="ghost" aria-label="Mark as read">✓</Button></form>
+            )} />
+          </section>
+        </aside>
       </div>
     </>
   );
