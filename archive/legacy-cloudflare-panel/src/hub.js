@@ -7,7 +7,7 @@ const ONLINE_MS = 20_000;
 const DAY = 86400_000;
 const MY_OFFSET = 8 * 3600_000;          // statistik ikut hari Malaysia
 const MAX_SESSIONS = 2;                  // had peranti serentak setiap pelanggan (elak kongsi akaun)
-const CMD_TYPES = ["BUY", "SELL", "CLOSE_BUY", "CLOSE_SELL", "CLOSE_ALL", "PAUSE", "RESUME"];
+const CMD_TYPES = [];   // legacy trade commands removed - nothing can be queued
 export const PRODUCTS = ["scalper", "swing"];
 export const PLANS = ["scalper", "swing", "both"];
 export const ALERT_KINDS = ["signal", "layer", "warn", "cutearly", "tp1", "lock", "tp2", "sl", "profit"];
@@ -169,6 +169,8 @@ export class Hub extends DurableObject {
   }
 
   addCmd(type) {
+    return { error: "Arahan dagangan dibuang. Guna APEX." };   // permanently disabled
+    // eslint-disable-next-line no-unreachable
     if (!CMD_TYPES.includes(type)) return { error: "Arahan tidak sah" };
     const now = Date.now();
     this.expireCmds(now);

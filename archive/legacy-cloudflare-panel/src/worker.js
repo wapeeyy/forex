@@ -109,15 +109,8 @@ export default {
       return json({ error: "content-type" }, 415);
     }
 
-    // ---- EA
-    if (path === "/api/ea/sync" && method === "POST") {
-      if (!safeEqual(req.headers.get("x-ea-key") || "", env.EA_KEY)) return new Response("ERR|kunci EA salah\n", { status: 401 });
-      let b;
-      try { b = JSON.parse(await req.text()); } catch { return new Response("ERR|JSON rosak\n", { status: 400 }); }
-      const cmds = await hub.eaSync(b);
-      return new Response(["OK", ...cmds.map((c) => `CMD|${c.id}|${c.type}`)].join("\n") + "\n",
-        { headers: { "content-type": "text/plain", ...HDR } });
-    }
+    // ---- EA: REMOVED. The legacy trade-command path is permanently disabled (APEX controls the EA).
+    if (path === "/api/ea/sync") return new Response("GONE|panel lama dimatikan - guna APEX\n", { status: 410 });
 
     // ---- awam
     if (path === "/api/public" && method === "GET") return json(await hub.publicData());
@@ -187,7 +180,7 @@ export default {
       if (!(await isAdmin(req, env))) return json({ error: "login" }, 401);
       const r = path.slice("/api/admin/".length);
       if (r === "state" && method === "GET") return json(await hub.adminState(Number(url.searchParams.get("since") || 0)));
-      if (r === "cmd" && method === "POST") { const x = await hub.addCmd(String((await body(req)).type || "")); return json(x, x.error ? 400 : 200); }
+      if (r === "cmd") return json({ error: "Arahan dagangan dibuang. Guna APEX." }, 410);   // legacy BUY/SELL/CLOSE removed
       if (r === "users" && method === "GET") return json(await hub.adminUsers(url.searchParams.get("q") || ""));
       if (r === "user" && method === "POST") { const x = await hub.adminUser(await body(req)); return json(x, x.error ? 400 : 200); }
       if (r === "payments" && method === "GET") return json(await hub.adminPayments(url.searchParams.get("status") || "pending"));
