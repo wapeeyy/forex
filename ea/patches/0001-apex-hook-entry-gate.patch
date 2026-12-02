@@ -1,0 +1,82 @@
+--- a/ea/WallStreet_SuperScalp_v1.6.mq5	2026-12-02 11:19:36.803433685 +0000
++++ b/ea/WallStreet_SuperScalp_v1.6.mq5	2026-12-02 11:19:36.828159308 +0000
+@@ -78,6 +78,9 @@
+ #property copyright "(c) Paatik Worldwide"
+ #property version   "1.60"
+ #include <Trade\Trade.mqh>
++//--- APEX control hook (PAUSE / SAFE_STOP / RESUME). JANGAN buang - lihat ea/templates/README.md
++#include <Apex\ApexEaHook.mqh>
++#define APEX_EA_ID "PAATIK_APEX_SCALP_16"
+ 
+ CTrade trade;   // scalp
+ 
+@@ -1215,6 +1218,12 @@
+ {
+    string msg = "";
+    bool ok = false;
++   if(InpApexControl)   // APEX mode: panel web lama tidak boleh buka/tutup/jeda dagangan
++   {
++      Print("PANEL WEB: arahan #", id, " ", type, " DITOLAK - EA dikawal APEX");
++      WebAck(id, false, "EA dikawal APEX - guna app APEX");
++      return;
++   }
+    bool tradeCmd = (type == "BUY" || type == "SELL" || StringFind(type, "CLOSE_") == 0);
+    if(tradeCmd && !WebAllowTrade) { WebAck(id, false, "WebAllowTrade = false dalam input EA"); return; }
+ 
+@@ -1317,6 +1326,7 @@
+ 
+ void OnTimer()
+ {
++   ApexHookTick();        // APEX: JANGAN buang
+    ProcessSound();
+    ProcessTelegram();     // v1.1
+    CheckDailySummary();   // v1.1
+@@ -1669,6 +1679,7 @@
+ int OnInit()
+ {
+    SetupTrader(trade, MagicScalp);
++   ApexHookInit(APEX_EA_ID, MagicScalp);   // APEX: JANGAN buang
+ 
+    h_ma9_m1   = iMA(_Symbol, PERIOD_M1,  MA_Fast, 0, MODE_EMA, PRICE_CLOSE);
+    h_ma21_m1  = iMA(_Symbol, PERIOD_M1,  MA_Slow, 0, MODE_EMA, PRICE_CLOSE);
+@@ -1726,6 +1737,7 @@
+    webLastCmd = GlobalVariableCheck(WebGV("CMD")) ? (long)GlobalVariableGet(WebGV("CMD")) : 0;
+    webNextMs  = 0;
+    if(UseWebPanel && webPaused) Print("Panel Web: auto-entri masih DIJEDA (tekan Sambung di website).");
++   if(InpApexControl && webPaused) Print("AMARAN: jeda lama dari panel web masih aktif (WSS_..._WEB_PAUSE). Padam GlobalVariable itu untuk guna APEX sahaja.");
+ 
+    if(AccountInfoInteger(ACCOUNT_MARGIN_MODE) == ACCOUNT_MARGIN_MODE_RETAIL_NETTING)
+       Print("AMARAN: Akaun NETTING. EA direka untuk akaun HEDGING (layer akan digabung).");
+@@ -2688,6 +2700,13 @@
+       return false;
+    }
+ 
++   if(!ApexEntriesAllowed(lot, why))          // APEX gate: PAUSE / SAFE_STOP / fail-safe (JANGAN buang)
++   {
++      blockReason = why;
++      nextOpenAllowed = TimeCurrent() + BlockPauseSec;
++      return false;
++   }
++
+    string cmt = (isBuy ? "S Buy L" : "S Sell L") + IntegerToString(layers + 1);
+    ReqCount();
+    bool ok = isBuy ? trade.Buy(lot, _Symbol, 0, N(hsl), N(tp), cmt)
+@@ -4124,7 +4143,8 @@
+    int   off = ServerOffsetHours();
+ 
+    dashRow = 0;
+-   DashAdd("WallStreet SUPER SCALP v1.6" + string(UseWebPanel ? (webFails == 0 ? "  | WEB OK" : "  | WEB GAGAL") : ""), clrGold);
++   DashAdd("Paatik Apex EA v1.6" + string(UseWebPanel ? (webFails == 0 ? "  | WEB OK" : "  | WEB GAGAL") : ""), clrGold);
++   DashAdd(ApexStatusText(), ApexPaused() || g_apexReason != "" ? clrOrange : clrLimeGreen);
+    DashAdd("Status: " + st, stClr);
+    DashAdd("Waktu MY " + TimeToString(MYNow(), TIME_MINUTES) + " | server GMT" + (off >= 0 ? "+" : "") +
+            IntegerToString(off) + " | " + ScheduleText(sch), clrWhite);
+@@ -4192,6 +4212,8 @@
+ //+------------------------------------------------------------------+
+ void OnTick()
+ {
++   ApexHookTick();                            // APEX: terima & sahkan arahan (JANGAN buang)
++   if(ApexSafeStopActive()) pendingDir = 0;   // APEX SAFE_STOP: batal entri tertangguh EA (EA ini tiada pending order broker)
+    DayRollover();
+    WeekRollover();
+    UpdateFlows();
