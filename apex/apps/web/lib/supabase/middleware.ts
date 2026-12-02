@@ -27,6 +27,13 @@ export async function updateSession(request: NextRequest) {
     return response;
   }
 
+  // No Supabase auth cookie → a visitor who is not logged in: skip the Auth round trip (faster public pages).
+  const hasSession = request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+  if (!hasSession) {
+    if (isProtected(path)) return redirectTo(request, "/login", { next: path + request.nextUrl.search }, response);
+    return response;
+  }
+
   const supabase = createServerClient(env.url, env.anonKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),
