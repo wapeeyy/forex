@@ -67,3 +67,10 @@ export async function assignAccountAction(fd: FormData): Promise<void> {
   await supabase.rpc("admin_assign_account", { _account: String(fd.get("accountId")), _worker: String(fd.get("workerId")) });
   revalidatePath("/admin/workers");
 }
+
+export async function reviewIbAction(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const supabase = await createClient();
+  await supabase.rpc("admin_review_ib", { _id: String(fd.get("id")), _approve: fd.get("approve") === "true", _note: String(fd.get("note") ?? "") || null });
+  revalidatePath("/admin/billing");
+}

@@ -124,6 +124,7 @@ export async function requestCommandAction(_: CommandState, fd: FormData): Promi
     const msg = error.message.includes("typed confirmation") ? "The confirmation text does not match."
       : error.message.includes("not enabled") ? "This command is not enabled by the platform owner."
       : error.code === "54000" ? "Too many open commands — wait for the terminal to process them."
+      : error.message.includes("subscription") ? "An active subscription is required for EA commands."
       : "The command could not be requested.";
     return { error: msg };
   }
@@ -144,4 +145,20 @@ export async function saveRiskSettingsAction(_: FormState, fd: FormData): Promis
   if (error) return { error: error.message.includes("exceeds administrator") ? "A value exceeds the administrator limit." : "Could not save risk settings.", values };
   revalidatePath("/app/risk");
   return { ok: true, message: "Risk settings saved. The bridge sends the stricter of your setting and the admin limit to the terminal." };
+}
+
+
+export async function submitIbAction(_: FormState, fd: FormData): Promise<FormState> {
+  const ctx = await requireUser("/app/billing");
+  if (ctx.profile.account_status !== "ACTIVE") return { error: "Your account is restricted." };
+  const broker = str(fd, "broker"), account = str(fd, "account");
+  const fieldErrors: Record<string, string> = {};
+  if (broker.length < 2 || broker.length > 60) fieldErrors.broker = "Broker name is required";
+  if (!/^[0-9]{4,16}$/.test(account)) fieldErrors.account = "MT5 login must be 4–16 digits";
+  if (Object.keys(fieldErrors).length) return { fieldErrors, values: { broker, account } };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("submit_ib_verification", { _broker: broker, _account: account });
+  if (error) return { error: error.code === "23505" ? "You already have a pending IB request." : "Could not submit the request.", values: { broker, account } };
+  revalidatePath("/app/billing");
+  return { ok: true, message: "Submitted. An administrator will verify your account in the broker's partner portal." };
 }
