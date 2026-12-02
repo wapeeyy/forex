@@ -17,7 +17,7 @@
 //|         (notifikasi melalui Telegram).                          |
 //|   v1.1: NOTIFIKASI TELEGRAM (mesej + gambar chart, ringkasan    |
 //|         harian). Logik dagangan sama dengan v1.0.               |
-//|   SUPER SCALP v1.0 (berdasarkan WallStreet Ultra v5.5.9)        |
+//|   Paatik Apex EA v1.6 - (c) Paatik Worldwide                     |
 //|    - Isyarat M1, arah M15 + H1 + H4 (EMA21/50 + harga vs EMA21) |
 //|    - Trailing virtual: +20 pip dari purata -> ikut harga 5 pip  |
 //|    - Had entri 60/jam, permintaan 120/jam & 800/hari            |
@@ -75,7 +75,7 @@
 //|    - Penutupan dilindungi (jeda lebih lama bila ralat serius)    |
 //|    - Log CSV setiap basket (MQL5\Files\WSU_v53_<akaun>.csv)      |
 //+------------------------------------------------------------------+
-#property copyright "2026"
+#property copyright "(c) Paatik Worldwide"
 #property version   "1.60"
 #include <Trade\Trade.mqh>
 
@@ -349,7 +349,7 @@ input int      SoundRepeatGapSec   = 2;       // Jarak antara ulangan (saat)
 
 //=== 14. Telegram (v1.1) ===
 input group "=== 14. Telegram (v1.1) ==="
-input bool     UseTelegram         = true;    // Hantar notifikasi ke Telegram
+input bool     UseTelegram         = false;   // Hantar notifikasi ke Telegram
 input string   TgToken             = "";      // Token bot dari @BotFather (JANGAN kongsi screenshot input ini)
 input string   TgChatId            = "";      // Chat ID anda (dari @userinfobot)
 input bool     TgOnSignal          = false;   // Isyarat BUY/SELL (banyak - default OFF)
@@ -364,7 +364,7 @@ input bool     TgScreenshot        = true;    // Sertakan gambar chart (entri L1
 
 //=== 15. Panel Web (v1.5) ===
 input group "=== 15. Panel Web (v1.5) ==="
-input bool     UseWebPanel         = true;    // Sambung ke website panel (status, alert, arahan)
+input bool     UseWebPanel         = false;   // Panel web lama (/api/ea/sync) - OFF; APEX mengawal EA ini
 input string   WebURL              = "";      // Alamat website, cth https://forex-panel.nama.workers.dev
 input string   WebKey              = "";      // Kunci rahsia = EA_KEY di Cloudflare (JANGAN kongsi screenshot)
 input int      WebSyncSec          = 3;       // Hantar status & semak arahan setiap x saat (min 2)
