@@ -9,3 +9,17 @@ export function supabaseEnv(): { url: string; anonKey: string } | null {
 export function siteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
+
+/**
+ * Public origin for redirects. Behind a reverse proxy the server may see its internal address (e.g. localhost:3000),
+ * so redirects use NEXT_PUBLIC_SITE_URL when it is set; otherwise the request's own origin.
+ */
+export function publicOrigin(requestOrigin: string): string {
+  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  if (!site) return requestOrigin;
+  try {
+    return new URL(site).origin;
+  } catch {
+    return requestOrigin;
+  }
+}

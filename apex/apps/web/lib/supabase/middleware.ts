@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { supabaseEnv } from "./env";
+import { publicOrigin, supabaseEnv } from "./env";
 
 const PROTECTED = ["/app", "/admin", "/mfa"];
 const AUTH_ONLY_GUEST = ["/login", "/register"];
@@ -55,9 +55,7 @@ export async function updateSession(request: NextRequest) {
 }
 
 function redirectTo(request: NextRequest, pathname: string, params: Record<string, string>, carry?: NextResponse) {
-  const url = request.nextUrl.clone();
-  url.pathname = pathname;
-  url.search = "";
+  const url = new URL(pathname, publicOrigin(request.nextUrl.origin));
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const res = NextResponse.redirect(url);
   carry?.cookies.getAll().forEach((c) => res.cookies.set(c));

@@ -1,3 +1,4 @@
+import { publicOrigin } from "@/lib/supabase/env";
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
@@ -11,12 +12,13 @@ const TYPES: EmailOtpType[] = ["email", "signup", "recovery", "email_change", "i
  */
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
+  const origin = publicOrigin(url.origin);
   const tokenHash = url.searchParams.get("token_hash");
   const type = url.searchParams.get("type") as EmailOtpType | null;
   const next = safeNext(url.searchParams.get("next"));
   const isRecovery = type === "recovery";
   const fail = (code: string) =>
-    NextResponse.redirect(new URL(isRecovery ? `/forgot-password?error=${code}` : `/verify-email?error=${code}`, url.origin));
+    NextResponse.redirect(new URL(isRecovery ? `/forgot-password?error=${code}` : `/verify-email?error=${code}`, origin));
 
   if (!tokenHash || !type || !TYPES.includes(type)) return fail("invalid_link");
 
@@ -25,5 +27,5 @@ export async function GET(request: NextRequest) {
   // GoTrue reports expired and unknown tokens identically (otp_expired) — treat both as an unusable link.
   if (error) return fail("invalid_link");
 
-  return NextResponse.redirect(new URL(isRecovery ? "/reset-password" : `${next}${next.includes("?") ? "&" : "?"}verified=1`, url.origin));
+  return NextResponse.redirect(new URL(isRecovery ? "/reset-password" : `${next}${next.includes("?") ? "&" : "?"}verified=1`, origin));
 }
