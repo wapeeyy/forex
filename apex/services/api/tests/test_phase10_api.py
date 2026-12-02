@@ -2,6 +2,7 @@
 import pytest
 
 from app.config import Settings, UnsafeConfiguration, check_startup_safety
+from .conftest import LOCAL, SUPABASE_URL, integration
 
 
 def test_live_trading_flag_refuses_to_start():
@@ -49,3 +50,27 @@ def test_no_service_key_or_secret_in_responses(client):
     for k in ("APEX_SUPABASE_SERVICE_ROLE_KEY", "APEX_SUPABASE_JWT_SECRET"):
         v = os.environ.get(k, "")
         assert not v or v not in r
+
+
+# ---------------- admin MFA (aal2) ----------------
+@integration
+def test_admin_without_mfa_gets_mfa_required(client, users):
+    a = users("admin", mfa=False)
+    r = client.get("/api/v1/admin/users", headers=a["h"])
+    assert r.status_code == 403 and r.json()["error"]["code"] == "mfa_required"
+
+
+@integration
+def test_admin_with_mfa_allowed(client, users):
+    a = users("admin")
+    assert client.get("/api/v1/admin/users", headers=a["h"]).status_code == 200
+
+
+@integration
+def test_admin_without_mfa_cannot_bypass_api_via_postgrest(users):
+    """Direct PostgREST with an aal1 admin token sees only own profile (DB is_admin() needs aal2)."""
+    import httpx as _h
+    a, c = users("admin", mfa=False), users()
+    r = _h.get(f"{SUPABASE_URL}/rest/v1/profiles", params={"select": "id", "id": f"eq.{c['id']}"},
+               headers={"apikey": LOCAL["ANON_KEY"], "Authorization": f"Bearer {a['token']}"})
+    assert r.status_code == 200 and r.json() == []

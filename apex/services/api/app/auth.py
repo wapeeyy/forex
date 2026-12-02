@@ -55,6 +55,7 @@ class CurrentUser:
     token: str
     roles: set[str] = field(default_factory=set)
     account_status: str = "PENDING_VERIFICATION"
+    aal: str = "aal1"          # "aal2" = password + verified TOTP (Supabase Auth MFA)
 
     @property
     def db(self) -> Rest:
@@ -62,7 +63,7 @@ class CurrentUser:
 
     @property
     def is_admin(self) -> bool:
-        return bool(self.roles & {"admin", "owner"})
+        return bool(self.roles & {"admin", "owner"}) and self.aal == "aal2"
 
 
 async def current_user(authorization: str | None = Header(default=None)) -> CurrentUser:
@@ -70,7 +71,7 @@ async def current_user(authorization: str | None = Header(default=None)) -> Curr
         raise ApiError(401, "unauthorized", "Authentication required")
     token = authorization.split(" ", 1)[1].strip()
     claims = verify_token(token)
-    user = CurrentUser(id=claims["sub"], email=claims.get("email"), token=token)
+    user = CurrentUser(id=claims["sub"], email=claims.get("email"), token=token, aal=str(claims.get("aal") or "aal1"))
     db = user.db
     roles, _ = await db.select("user_roles", {"select": "role", "user_id": f"eq.{user.id}"})
     user.roles = {r["role"] for r in roles or []}
@@ -89,6 +90,9 @@ def require_roles(*allowed: str):
     async def dep(user: CurrentUser = Depends(current_user)) -> CurrentUser:
         if not user.roles & allowed_set:
             raise ApiError(403, "forbidden", "You do not have access to this resource")
+        # Admin power needs a two-factor session. The database enforces the same rule (is_admin() → aal2).
+        if allowed_set & {"admin", "owner"} and user.aal != "aal2":
+            raise ApiError(403, "mfa_required", "Two-factor authentication is required for admin access")
         return user
 
     return dep

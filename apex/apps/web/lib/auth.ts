@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseEnv } from "@/lib/supabase/env";
@@ -27,6 +28,8 @@ export interface SessionContext {
   roles: Role[];
   isAdmin: boolean;
   isOwner: boolean;
+  /** "aal2" = password + verified TOTP in this session. Admin pages require it (as do the API and database). */
+  aal: "aal1" | "aal2";
 }
 
 /** Verified session + profile + roles, read from the database (never from the browser). Cached per request. */
@@ -35,9 +38,10 @@ export const getSessionContext = cache(async (): Promise<SessionContext | null> 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
-  const [{ data: profile }, { data: roles }] = await Promise.all([
+  const [{ data: profile }, { data: roles }, { data: aal }] = await Promise.all([
     supabase.from("profiles").select("id,full_name,display_name,avatar_url,phone_number,country,timezone,account_status,email_verified_at,created_at").eq("id", user.id).maybeSingle(),
     supabase.from("user_roles").select("role").eq("user_id", user.id),
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
   ]);
   if (!profile) return null;
   const r = (roles ?? []).map((x) => x.role as Role);
@@ -48,6 +52,7 @@ export const getSessionContext = cache(async (): Promise<SessionContext | null> 
     roles: r,
     isAdmin: r.includes("admin") || r.includes("owner"),
     isOwner: r.includes("owner"),
+    aal: aal?.currentLevel === "aal2" ? "aal2" : "aal1",
   };
 });
 
@@ -63,5 +68,10 @@ export async function requireUser(next = "/app/dashboard"): Promise<SessionConte
 export async function requireAdmin(): Promise<SessionContext> {
   const ctx = await requireUser("/admin/dashboard");
   if (!ctx.isAdmin) redirect("/unauthorized");
+  // Two-factor is mandatory for admin/owner. Enforced again by the API (mfa_required) and the database (is_admin() → aal2).
+  if (ctx.aal !== "aal2") {
+    const here = (await headers()).get("x-apex-path") ?? "";
+    redirect(`/mfa?next=${encodeURIComponent(here.startsWith("/admin") ? here : "/admin/dashboard")}`);
+  }
   return ctx;
 }

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { supabaseEnv } from "./env";
 
-const PROTECTED = ["/app", "/admin"];
+const PROTECTED = ["/app", "/admin", "/mfa"];
 const AUTH_ONLY_GUEST = ["/login", "/register"];
 
 export const isProtected = (path: string) => PROTECTED.some((p) => path === p || path.startsWith(p + "/"));
@@ -14,7 +14,13 @@ export const isProtected = (path: string) => PROTECTED.some((p) => path === p ||
 export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const env = supabaseEnv();
-  let response = NextResponse.next({ request });
+  // Server components can't see the URL; forward it (used to return to the right admin page after MFA).
+  const forward = () => {
+    const h = new Headers(request.headers);
+    h.set("x-apex-path", path + request.nextUrl.search);
+    return NextResponse.next({ request: { headers: h } });
+  };
+  let response = forward();
 
   if (!env) {
     if (isProtected(path)) return redirectTo(request, "/login", { error: "not_configured" });
@@ -26,7 +32,7 @@ export async function updateSession(request: NextRequest) {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet) => {
         toSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        response = forward();
         toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
       },
     },

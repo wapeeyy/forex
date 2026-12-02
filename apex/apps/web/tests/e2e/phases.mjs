@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { totp } from "./totp.mjs";
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
@@ -163,6 +164,17 @@ try {
   const octx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: shots ? 2 : 1 });
   const op = await octx.newPage();
   await login(op, own, PW);
+  // ---------- admin MFA: owner must enrol TOTP before any admin page ----------
+  await op.goto(`${BASE}/admin/workers`); await settle(op);
+  check(op.url().includes("/mfa"), "MFA owner without 2FA → /admin redirects to /mfa");
+  await op.getByRole("button", { name: "Set up authenticator" }).click();
+  const secret = (await op.locator("[data-totp-secret]").textContent()).trim();
+  check(/^[A-Z2-7]{16,}$/.test(secret) && await op.getByAltText(/QR code/).isVisible(), "MFA QR + manual key shown");
+  await op.fill("#code", "000000"); await op.getByRole("button", { name: "Verify" }).click();
+  await op.getByText("That code is not valid").waitFor();
+  check(true, "MFA wrong code rejected");
+  await op.fill("#code", totp(secret)); await op.getByRole("button", { name: "Verify" }).click();
+  await op.waitForURL((u) => u.pathname === "/admin/workers"); check(true, "MFA correct TOTP → back to /admin/workers (aal2)");
   await op.goto(`${BASE}/admin/workers`); await settle(op);
   await op.fill("#name", `e2e-${stamp}`); await op.fill("#region", "Singapore");
   await op.getByRole("button", { name: "Register worker" }).click();

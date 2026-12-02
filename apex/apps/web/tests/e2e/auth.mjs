@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { enrolTotp, totp } from "./totp.mjs";
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
@@ -224,7 +225,21 @@ try {
   check(await page.getByText("Administration").isVisible(), "owner sees admin navigation");
   await shot(page, "desktop-dashboard");
   await page.goto(`${BASE}/admin/dashboard`);
-  check(await page.getByRole("heading", { name: "Overview" }).isVisible(), "owner opens admin overview");
+  check(page.url().includes("/mfa"), "owner without 2FA → /mfa (admin needs TOTP)");
+  const secret = await enrolTotp(page);
+  await page.waitForURL((u) => u.pathname === "/admin/dashboard");
+  await page.getByRole("heading", { name: "Overview" }).waitFor();
+  check(true, "owner opens admin overview after TOTP (aal2)");
+  // a new session needs the code again (enrolled factor → verify, not re-enrol)
+  const adm2 = await browser.newContext(); const p2 = await adm2.newPage();
+  await p2.goto(`${BASE}/login`); await p2.fill("#email", adminEmail); await p2.fill("#password", PW);
+  await p2.getByRole("button", { name: "Log in" }).click(); await p2.waitForURL("**/app/dashboard");
+  await p2.goto(`${BASE}/admin/users`);
+  check(p2.url().includes("/mfa") && await p2.getByRole("heading", { name: "Enter your code" }).isVisible(), "new admin session → /mfa verify (password alone is not enough)");
+  await new Promise((r) => setTimeout(r, 30500 - (Date.now() % 30000)));   // a used code can't be replayed: wait for the next 30 s step
+  await p2.fill("#code", totp(secret)); await p2.getByRole("button", { name: "Verify" }).click();
+  await p2.waitForURL((u) => u.pathname === "/admin/users", { timeout: 15000 }); check(true, "TOTP verify → back to requested admin page");
+  await adm2.close();
   await shot(page, "desktop-admin-overview", true);
   await page.goto(`${BASE}/admin/users?q=${encodeURIComponent(email)}`);
   await page.getByText(email).click();

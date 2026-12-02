@@ -81,11 +81,12 @@ def make_user(http):
 
 
 @contextmanager
-def as_user(conn, uid: str | None, role: str = "authenticated"):
-    """Run statements as an API user exactly like PostgREST does: SET ROLE + JWT claims."""
+def as_user(conn, uid: str | None, role: str = "authenticated", aal: str = "aal2"):
+    """Run statements as an API user exactly like PostgREST does: SET ROLE + JWT claims.
+    aal2 by default (TOTP-verified session); admin power requires it (migration 20261202000011)."""
     with conn.transaction():
         with conn.cursor() as cur:
-            claims = {"sub": uid, "role": role} if uid else {"role": role}
+            claims = {"sub": uid, "role": role, "aal": aal} if uid else {"role": role}
             cur.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(claims),))
             cur.execute(f"set local role {role}")
             yield cur

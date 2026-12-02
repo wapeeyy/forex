@@ -11,6 +11,7 @@ import httpx
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "agent"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "supabase" / "tests"))   # mfa.py (TOTP helper)
 
 ENV_FILE = Path(__file__).resolve().parents[3] / "supabase" / "local" / ".env"
 LOCAL = {}
@@ -63,7 +64,8 @@ def users():
     """Factory: real Supabase users → {'id', 'email', 'token', 'h'(auth headers)}."""
     made = []
 
-    def make(role: str | None = None, confirmed: bool = True):
+    def make(role: str | None = None, confirmed: bool = True, mfa: bool | None = None):
+        """Admins/owners get a TOTP-verified (aal2) session by default, as the real login flow requires."""
         email = f"api-{uuid.uuid4().hex[:10]}@apex.test"
         r = httpx.post(f"{SUPABASE_URL}/auth/v1/admin/users", headers=_admin(),
                        json={"email": email, "password": PASSWORD, "email_confirm": confirmed,
@@ -83,6 +85,9 @@ def users():
                            headers={"apikey": LOCAL["ANON_KEY"]}, json={"email": email, "password": PASSWORD})
             t.raise_for_status()
             token = t.json()["access_token"]
+            if mfa if mfa is not None else role in ("admin", "owner"):
+                from mfa import upgrade_to_aal2
+                token, _ = upgrade_to_aal2(SUPABASE_URL, LOCAL["ANON_KEY"], token)
         return {"id": uid, "email": email, "token": token, "h": {"Authorization": f"Bearer {token}"}}
 
     yield make

@@ -123,7 +123,13 @@ def test_owner_grants_admin(client, users):
     owner, c = users("owner"), users()
     assert client.post(f"/api/v1/admin/users/{c['id']}/admin-role", headers=owner["h"], json={"grant": True}).status_code == 200
     assert client.get("/api/v1/users/me/roles", headers=c["h"]).json()["data"] == ["admin", "customer"]
-    assert client.get("/api/v1/admin/users", headers=c["h"]).status_code == 200   # role read from DB, effective immediately
+    # role read from DB, effective immediately — but admin access needs a two-factor session first
+    r = client.get("/api/v1/admin/users", headers=c["h"])
+    assert r.status_code == 403 and r.json()["error"]["code"] == "mfa_required"
+    from mfa import upgrade_to_aal2
+    from .conftest import LOCAL, SUPABASE_URL
+    t2, _ = upgrade_to_aal2(SUPABASE_URL, LOCAL["ANON_KEY"], c["token"])
+    assert client.get("/api/v1/admin/users", headers={"Authorization": f"Bearer {t2}"}).status_code == 200
     db_exec("delete from user_roles where role='owner'")
 
 
