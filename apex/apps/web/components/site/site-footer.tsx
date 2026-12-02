@@ -30,6 +30,9 @@ export function SiteFooter() {
           <ul className="grid gap-2.5 text-sm">
             <li><Link href="/login" className="text-foreground/80 hover:text-foreground">Log in</Link></li>
             <li><Link href="/register" className="text-foreground/80 hover:text-foreground">Create account</Link></li>
+            <li><Link href="/terms" className="text-foreground/80 hover:text-foreground">Terms (draft)</Link></li>
+            <li><Link href="/privacy" className="text-foreground/80 hover:text-foreground">Privacy (draft)</Link></li>
+            <li><Link href="/risk-disclosure" className="text-foreground/80 hover:text-foreground">Risk disclosure (draft)</Link></li>
             <li><Link href="/design-system" className="text-foreground/80 hover:text-foreground">Design system</Link></li>
           </ul>
         </div>

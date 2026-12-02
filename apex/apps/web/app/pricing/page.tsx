@@ -1,13 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { Check, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Container, PageHero, Section } from "@/components/site/section";
 
 export const metadata: Metadata = { title: "Pricing", description: "Monthly APEX subscriptions, with a discounted plan for verified IB clients." };
 
-const included = ["AUTO, INDICATOR & MANUAL modes", "1 connected MT5 account", "EA control with confirmed state", "Risk limits & audit log", "In-app notifications", "iPhone-ready web app"];
+/** `soon` items are shown with a "Coming soon" label — never sold as available. */
+const included: { label: string; soon?: boolean }[] = [
+  { label: "AUTO mode — EA control (PAUSE, SAFE_STOP, RESUME)" },
+  { label: "INDICATOR mode — live market data & alerts", soon: true },
+  { label: "MANUAL mode — order execution", soon: true },
+  { label: "1 connected MT5 account" },
+  { label: "EA control with confirmed state" },
+  { label: "Risk limits & audit log" },
+  { label: "In-app notifications" },
+  { label: "iPhone-ready web app" },
+];
 
 const plans = [
   { name: "Standard", tag: null, note: "Monthly billing. Cancel any time.", cta: "Request access" },
@@ -37,7 +47,11 @@ export default function PricingPage() {
               <p className="mt-6 text-sm leading-relaxed text-muted">{p.note}</p>
               <ul className="mt-8 grid gap-3 border-t border-border pt-8 text-sm">
                 {included.map((i) => (
-                  <li key={i} className="flex items-center gap-3"><Check className="size-4 text-foreground/70" aria-hidden />{i}</li>
+                  <li key={i.label} className={`flex items-center gap-3 ${i.soon ? "text-muted" : ""}`}>
+                    {i.soon ? <Clock className="size-4 shrink-0 text-subtle" aria-hidden /> : <Check className="size-4 shrink-0 text-foreground/70" aria-hidden />}
+                    <span>{i.label}</span>
+                    {i.soon && <Badge variant="neutral" className="ml-auto shrink-0">Coming soon</Badge>}
+                  </li>
                 ))}
               </ul>
               <Button asChild className="mt-10" size="lg" variant={p.tag ? "primary" : "outline"}>

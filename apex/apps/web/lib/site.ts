@@ -16,7 +16,7 @@ export const mainNav = [
 
 /** Development phase status, shown honestly on the public site. */
 export const buildStatus = {
-  phase: 2,
-  label: "Phase 2 — Accounts & security",
+  short: "Private beta · Not live",
+  label: "Private beta — demo accounts only",
   liveTrading: false,
 } as const;

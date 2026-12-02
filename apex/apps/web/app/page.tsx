@@ -52,7 +52,7 @@ export default function HomePage() {
           <div className="max-w-3xl">
             <Badge variant="neutral" className="mb-7 animate-fade-up">
               <span className="size-1.5 rounded-full bg-accent" aria-hidden />
-              <span className="sm:hidden">Phase {buildStatus.phase} · Not live</span>
+              <span className="sm:hidden">{buildStatus.short}</span>
               <span className="hidden sm:inline">{buildStatus.label} · Live trading not enabled</span>
             </Badge>
             <h1 className="animate-fade-up text-[2.7rem] font-semibold leading-[1.02] tracking-[-0.035em] text-balance sm:text-7xl">

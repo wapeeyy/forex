@@ -57,6 +57,10 @@ export function LoginForm({ next, notice }: { next?: string; notice?: React.Reac
   );
 }
 
+function LegalLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return <Link href={href} target="_blank" rel="noopener" className="text-foreground underline underline-offset-4">{children}</Link>;
+}
+
 export function RegisterForm() {
   const [state, action] = useActionState(signUpAction, initialState);
   const [pw, setPw] = useState("");
@@ -75,7 +79,10 @@ export function RegisterForm() {
       <div className="grid gap-1.5">
         <label className="flex items-start gap-3 text-[13px] leading-relaxed text-muted">
           <input type="checkbox" name="terms" className="mt-1 size-4 shrink-0 accent-[var(--accent)]" aria-invalid={!!state.fieldErrors?.terms} />
-          <span>I accept the APEX Terms and Conditions and understand that leveraged trading carries a high risk of loss.</span>
+          <span>
+            I accept the APEX <LegalLink href="/terms">Terms and Conditions</LegalLink> and <LegalLink href="/privacy">Privacy Policy</LegalLink>,
+            and I have read the <LegalLink href="/risk-disclosure">Risk Disclosure</LegalLink>: leveraged trading carries a high risk of loss.
+          </span>
         </label>
         {state.fieldErrors?.terms && <p className="text-xs text-negative">{state.fieldErrors.terms}</p>}
       </div>

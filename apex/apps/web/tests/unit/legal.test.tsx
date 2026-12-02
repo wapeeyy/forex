@@ -1,0 +1,41 @@
+import { render, screen } from "@testing-library/react";
+import { faqs } from "@/lib/faq";
+import { buildStatus } from "@/lib/site";
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: () => {} }) }));
+vi.mock("@/lib/actions/auth", () => ({
+  signUpAction: async () => ({}), signInAction: async () => ({}), forgotPasswordAction: async () => ({}),
+  resetPasswordAction: async () => ({}), resendVerificationAction: async () => ({}),
+}));
+
+describe("legal + public copy", () => {
+  it("register checkbox links to terms, privacy and risk disclosure", async () => {
+    const { RegisterForm } = await import("@/components/auth/forms");
+    render(<RegisterForm />);
+    expect(screen.getByRole("link", { name: "Terms and Conditions" })).toHaveAttribute("href", "/terms");
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+    expect(screen.getByRole("link", { name: "Risk Disclosure" })).toHaveAttribute("href", "/risk-disclosure");
+  });
+
+  it.each([["terms"], ["privacy"], ["risk-disclosure"]])("/%s is marked DRAFT - pending legal review", async (p) => {
+    const mod = await import(`@/app/${p}/page`);
+    render(<mod.default />);
+    expect(screen.getByText(/DRAFT — pending legal review/)).toBeInTheDocument();
+  });
+
+  it("pricing labels INDICATOR and MANUAL as coming soon", async () => {
+    const mod = await import("@/app/pricing/page");
+    render(<mod.default />);
+    expect(screen.getAllByText(/INDICATOR mode/)[0].closest("li")).toHaveTextContent("Coming soon");
+    expect(screen.getAllByText(/MANUAL mode/)[0].closest("li")).toHaveTextContent("Coming soon");
+    expect(screen.getAllByText(/AUTO mode/)[0].closest("li")).not.toHaveTextContent("Coming soon");
+  });
+
+  it("no stale Phase 2 copy; FAQ says broker passwords are never stored", () => {
+    expect(JSON.stringify(faqs) + buildStatus.label).not.toMatch(/Phase 2/);
+    const pw = faqs.find(([q]) => /broker password/i.test(q))![1];
+    expect(pw).toMatch(/^No\./);
+    expect(pw).not.toMatch(/encrypted at rest/);
+    expect(buildStatus.liveTrading).toBe(false);
+  });
+});
