@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import errors, supabase
 from .config import get_settings
-from .routers import admin, broker_accounts, me
+from .routers import admin, agent, broker_accounts, me
 
 settings = get_settings()
 
@@ -38,6 +38,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+    max_age=600,
 )
 
 
@@ -57,9 +58,10 @@ def health() -> dict:
 
 @app.get("/v1/meta", tags=["meta"])
 def meta() -> dict:
-    return {"name": "APEX API", "version": settings.version, "phase": 2, "live_trading_enabled": settings.live_trading_enabled}
+    return {"name": "APEX API", "version": settings.version, "phase": 10, "live_trading_enabled": settings.live_trading_enabled}
 
 
 app.include_router(me.router)
 app.include_router(broker_accounts.router)
 app.include_router(admin.router)
+app.include_router(agent.router)

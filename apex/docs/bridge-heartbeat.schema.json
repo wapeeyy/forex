@@ -1,0 +1,374 @@
+{
+  "$defs": {
+    "Account": {
+      "additionalProperties": false,
+      "properties": {
+        "login": {
+          "pattern": "^[0-9]{4,16}$",
+          "title": "Login",
+          "type": "string"
+        },
+        "server": {
+          "pattern": "^[A-Za-z0-9 ._()-]{2,80}$",
+          "title": "Server",
+          "type": "string"
+        },
+        "currency": {
+          "pattern": "^[A-Z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "leverage": {
+          "anyOf": [
+            {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Leverage"
+        },
+        "balance": {
+          "maximum": 1000000000000.0,
+          "minimum": -1000000000000.0,
+          "title": "Balance",
+          "type": "number"
+        },
+        "equity": {
+          "maximum": 1000000000000.0,
+          "minimum": -1000000000000.0,
+          "title": "Equity",
+          "type": "number"
+        },
+        "margin": {
+          "maximum": 1000000000000.0,
+          "minimum": 0,
+          "title": "Margin",
+          "type": "number"
+        },
+        "free_margin": {
+          "maximum": 1000000000000.0,
+          "minimum": -1000000000000.0,
+          "title": "Free Margin",
+          "type": "number"
+        },
+        "margin_level": {
+          "anyOf": [
+            {
+              "maximum": 1000000000.0,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Margin Level"
+        },
+        "day_pl": {
+          "anyOf": [
+            {
+              "maximum": 1000000000000.0,
+              "minimum": -1000000000000.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Day Pl"
+        }
+      },
+      "required": [
+        "login",
+        "server",
+        "currency",
+        "balance",
+        "equity",
+        "margin",
+        "free_margin",
+        "day_pl"
+      ],
+      "title": "Account",
+      "type": "object"
+    },
+    "Ea": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "anyOf": [
+            {
+              "enum": [
+                "RUNNING",
+                "PAUSED",
+                "STOPPED",
+                "ERROR"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "State"
+        }
+      },
+      "title": "Ea",
+      "type": "object"
+    },
+    "PositionIn": {
+      "additionalProperties": false,
+      "properties": {
+        "ticket": {
+          "pattern": "^[0-9A-Za-z-]{1,30}$",
+          "title": "Ticket",
+          "type": "string"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9._#-]{1,30}$",
+          "title": "Symbol",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "BUY",
+            "SELL"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "volume": {
+          "exclusiveMinimum": 0,
+          "maximum": 10000,
+          "title": "Volume",
+          "type": "number"
+        },
+        "price_open": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000.0,
+          "title": "Price Open",
+          "type": "number"
+        },
+        "price_current": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1000000000.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Current"
+        },
+        "sl": {
+          "anyOf": [
+            {
+              "maximum": 1000000000.0,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sl"
+        },
+        "tp": {
+          "anyOf": [
+            {
+              "maximum": 1000000000.0,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tp"
+        },
+        "profit": {
+          "maximum": 1000000000000.0,
+          "minimum": -1000000000000.0,
+          "title": "Profit",
+          "type": "number"
+        },
+        "magic": {
+          "anyOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Magic"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time"
+        }
+      },
+      "required": [
+        "ticket",
+        "symbol",
+        "type",
+        "volume",
+        "price_open",
+        "profit"
+      ],
+      "title": "PositionIn",
+      "type": "object"
+    },
+    "Terminal": {
+      "additionalProperties": false,
+      "properties": {
+        "connected": {
+          "title": "Connected",
+          "type": "boolean"
+        },
+        "broker_connected": {
+          "title": "Broker Connected",
+          "type": "boolean"
+        },
+        "trade_allowed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trade Allowed"
+        },
+        "build": {
+          "anyOf": [
+            {
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Build"
+        }
+      },
+      "required": [
+        "connected",
+        "broker_connected"
+      ],
+      "title": "Terminal",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "source": {
+      "enum": [
+        "bridge",
+        "simulator"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "bridge_version": {
+      "anyOf": [
+        {
+          "maxLength": 20,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Bridge Version"
+    },
+    "seq": {
+      "exclusiveMinimum": 0,
+      "maximum": 4611686018427387904,
+      "title": "Seq",
+      "type": "integer"
+    },
+    "sent_at": {
+      "format": "date-time",
+      "title": "Sent At",
+      "type": "string"
+    },
+    "terminal_time": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Terminal Time"
+    },
+    "terminal": {
+      "$ref": "#/$defs/Terminal"
+    },
+    "account": {
+      "$ref": "#/$defs/Account"
+    },
+    "ea": {
+      "$ref": "#/$defs/Ea",
+      "default": {
+        "state": null
+      }
+    },
+    "positions": {
+      "items": {
+        "$ref": "#/$defs/PositionIn"
+      },
+      "maxItems": 500,
+      "title": "Positions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "source",
+    "seq",
+    "sent_at",
+    "terminal",
+    "account"
+  ],
+  "title": "Heartbeat",
+  "type": "object"
+}

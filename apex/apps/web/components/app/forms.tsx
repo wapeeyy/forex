@@ -95,7 +95,7 @@ export function AddBrokerAccountForm({ disabled }: { disabled?: boolean }) {
   );
 }
 
-export function BrokerAccountRow({ account, readOnly }: { account: BrokerAccount; readOnly?: boolean }) {
+export function BrokerAccountRow({ account, readOnly, bridge }: { account: BrokerAccount; readOnly?: boolean; bridge?: React.ReactNode }) {
   const [editing, setEditing] = useState(false);
   const [state, action] = useActionState(updateBrokerAccountAction, initialState);
   const a = account;
@@ -128,6 +128,7 @@ export function BrokerAccountRow({ account, readOnly }: { account: BrokerAccount
           )}
         </div>
       </div>
+      {bridge}
       {editing && (
         <form action={async (fd) => { await action(fd); }} className="mt-5 grid gap-5 rounded-lg border border-border bg-background p-4" noValidate>
           <input type="hidden" name="id" value={a.id} />

@@ -82,3 +82,23 @@ export async function markNotificationReadAction(fd: FormData): Promise<void> {
   await supabase.from("notifications").update({ is_read: true }).eq("id", str(fd, "id")).eq("user_id", ctx.userId);
   revalidatePath("/app/dashboard");
 }
+
+export interface TokenState { token?: string; error?: string }
+
+/** Creates (rotates) the bridge token for one of the user's accounts. The plain token is shown once. */
+export async function createBridgeTokenAction(_: TokenState, fd: FormData): Promise<TokenState> {
+  const ctx = await requireUser("/app/accounts");
+  if (ctx.profile.account_status !== "ACTIVE") return { error: "Your account is restricted." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_bridge_token", { _account: str(fd, "id") });
+  if (error || typeof data !== "string") return { error: "Could not create a bridge token." };
+  revalidatePath("/app/accounts");
+  return { token: data };
+}
+
+export async function revokeBridgeTokenAction(fd: FormData): Promise<void> {
+  await requireUser("/app/accounts");
+  const supabase = await createClient();
+  await supabase.rpc("revoke_bridge_token", { _account: str(fd, "id") });
+  revalidatePath("/app/accounts");
+}

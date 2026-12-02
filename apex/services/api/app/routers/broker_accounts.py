@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from ..auth import CurrentUser, current_user, ok, page_params, require_active
 from ..errors import ApiError
 from ..schemas import BrokerAccountCreate, BrokerAccountUpdate
+from ..status import derive_display_state, freshness
 
 router = APIRouter(prefix="/api/v1/broker-accounts", tags=["broker-accounts"])
 COLS = "id,broker_name,account_label,account_number_reference,account_type,server_name,platform,connection_status,last_connection_at,created_at,updated_at"
@@ -43,3 +44,16 @@ async def update_account(account_id: UUID, body: BrokerAccountUpdate, user: Curr
 async def delete_account(account_id: UUID, user: CurrentUser = Depends(require_active)):   # SUSPENDED = read-only
     await user.db.delete("broker_accounts", {"id": f"eq.{account_id}", "user_id": f"eq.{user.id}"})
     return Response(status_code=204)
+
+
+@router.get("/{account_id}/state")
+async def account_state(account_id: UUID, user: CurrentUser = Depends(current_user)):
+    """Latest bridge snapshot + server-derived display state. `snapshot` is null if nothing was ever received."""
+    await user.db.one("broker_accounts", {"select": "id", "id": f"eq.{account_id}", "user_id": f"eq.{user.id}"})
+    rows, _ = await user.db.select("account_state", {"select": "*", "broker_account_id": f"eq.{account_id}"})
+    snap = rows[0] if rows else None
+    return ok({
+        "snapshot": snap,
+        "display_state": derive_display_state(snap and snap["ea_state"], snap and snap["received_at"], snap and snap["broker_connected"]),
+        "freshness": freshness(snap and snap["received_at"]),
+    })

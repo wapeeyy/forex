@@ -41,9 +41,17 @@ def client() -> httpx.AsyncClient:
 
 
 class Rest:
-    def __init__(self, token: str):
+    def __init__(self, token: str, apikey: str | None = None):
         s = get_settings()
-        self.h = {"apikey": s.supabase_anon_key, "Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        self.h = {"apikey": apikey or s.supabase_anon_key, "Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+
+    @classmethod
+    def service(cls) -> "Rest":
+        """Service-role client. ONLY for machine endpoints that authenticate callers themselves."""
+        key = get_settings().supabase_service_role_key
+        if not key:
+            raise ApiError(503, "not_configured", "Service is not configured")
+        return cls(key, apikey=key)
 
     async def _req(self, method: str, path: str, *, params=None, json=None, prefer: str | None = None, count=False):
         headers = dict(self.h)

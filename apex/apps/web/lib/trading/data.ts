@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { AccountView, ActivityItem } from "./types";
+import type { AccountSnapshot, AccountView, ActivityItem } from "./types";
 
 /**
  * Loads the signed-in user's trading accounts with their latest snapshot (RLS-scoped).
@@ -20,8 +20,33 @@ export async function loadAccounts(userId: string): Promise<{ accounts: AccountV
   return { accounts, error: false };
 }
 
-/** Phase 3: no snapshot source exists yet. Replaced by the bridge reader in Phase 5. */
-async function attachSnapshots(_accounts: AccountView[]): Promise<void> {}
+/** Phase 5: latest bridge snapshot per account (RLS: own accounts only). */
+async function attachSnapshots(accounts: AccountView[]): Promise<void> {
+  if (!accounts.length) return;
+  const supabase = await createClient();
+  const { data } = await supabase.from("account_state").select("*").in("broker_account_id", accounts.map((a) => a.id));
+  const byId = new Map((data ?? []).map((r) => [r.broker_account_id as string, r]));
+  for (const a of accounts) {
+    const r = byId.get(a.id);
+    if (r) a.snapshot = toSnapshot(r);
+  }
+}
+
+const n = (v: unknown): number => (v == null ? Number.NaN : Number(v));
+const nn = (v: unknown): number | null => (v == null ? null : Number(v));
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function toSnapshot(r: any): AccountSnapshot {
+  return {
+    source: r.source === "bridge" ? "bridge" : "simulator",
+    receivedAt: r.received_at, terminalTime: r.terminal_time ?? null,
+    terminalConnected: r.terminal_connected, brokerConnected: r.broker_connected, tradeAllowed: r.trade_allowed,
+    eaState: r.ea_state ?? null, currency: r.currency,
+    balance: n(r.balance), equity: n(r.equity), margin: n(r.margin), freeMargin: n(r.free_margin),
+    marginLevel: nn(r.margin_level), dayPl: nn(r.day_pl),
+    positions: Array.isArray(r.positions) ? r.positions : [],
+  };
+}
 
 export async function loadActivity(userId: string): Promise<ActivityItem[]> {
   const supabase = await createClient();

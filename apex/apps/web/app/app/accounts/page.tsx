@@ -1,6 +1,8 @@
 import { ShieldCheck, Wallet } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/app/page-parts";
 import { AddBrokerAccountForm, BrokerAccountRow, type BrokerAccount } from "@/components/app/forms";
+import { BridgeConnect } from "@/components/app/bridge-connect";
+import { freshness } from "@/lib/trading/metrics";
 import { Alert } from "@/components/ui/alert";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -14,11 +16,22 @@ export default async function AccountsPage() {
     .select("id,broker_name,account_label,account_number_reference,account_type,server_name,platform,connection_status,created_at")
     .eq("user_id", ctx.userId).order("created_at");
   const restricted = ctx.profile.account_status !== "ACTIVE";
-  const accounts = (data ?? []) as BrokerAccount[];
+  const ids = (data ?? []).map((a) => a.id);
+  const [{ data: tokens }, { data: states }] = await Promise.all([
+    supabase.from("bridge_tokens").select("broker_account_id,token_prefix,last_used_at").in("broker_account_id", ids).is("revoked_at", null),
+    supabase.from("account_state").select("broker_account_id,received_at,broker_connected").in("broker_account_id", ids),
+  ]);
+  // Connection badge is derived from the age of the last heartbeat — a stored "CONNECTED" is never trusted on its own.
+  const accounts = ((data ?? []) as BrokerAccount[]).map((a) => {
+    const st = states?.find((s) => s.broker_account_id === a.id);
+    const f = st ? freshness({ receivedAt: st.received_at } as never) : "none";
+    const derived = !st ? "NOT_CONNECTED" : f === "fresh" ? (st.broker_connected ? "CONNECTED" : "DISCONNECTED") : f === "stale" ? "STALE" : "DISCONNECTED";
+    return { ...a, connection_status: derived };
+  });
 
   return (
     <>
-      <PageHeader eyebrow="MT5" title="Trading accounts" description="Register the MT5 accounts you want APEX to manage. This stores account details only — connection to the terminal comes with the APEX Bridge in a later phase." />
+      <PageHeader eyebrow="MT5" title="Trading accounts" description="Register the MT5 accounts you want APEX to manage. This stores account details only — connect the read-only APEX Bridge in MT5 to report balance, equity and positions." />
       <Alert tone="info" className="mb-6">
         <span className="inline-flex items-center gap-1.5 font-medium"><ShieldCheck className="size-3.5" aria-hidden /> APEX never asks for your MT5 password.</span>{" "}
         Only the login number and server are stored, so we can match the account when the bridge connects.
@@ -26,7 +39,11 @@ export default async function AccountsPage() {
       {error && <Alert tone="error" className="mb-6">Couldn&apos;t load your accounts. Refresh to try again.</Alert>}
 
       {accounts.length ? (
-        <ul className="rounded-xl border border-border">{accounts.map((a) => <BrokerAccountRow key={a.id} account={a} readOnly={restricted} />)}</ul>
+        <ul className="rounded-xl border border-border">{accounts.map((a) => {
+          const t = tokens?.find((x) => x.broker_account_id === a.id);
+          return <BrokerAccountRow key={a.id} account={a} readOnly={restricted}
+            bridge={<BridgeConnect accountId={a.id} activePrefix={t?.token_prefix ?? null} lastUsed={t?.last_used_at ?? null} disabled={restricted} />} />;
+        })}</ul>
       ) : (
         <EmptyState icon={Wallet} title="No trading accounts yet">Add your first MT5 account below. Demo accounts are recommended while APEX is in development.</EmptyState>
       )}

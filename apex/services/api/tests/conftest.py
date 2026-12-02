@@ -5,8 +5,12 @@ import time
 import uuid
 from pathlib import Path
 
+import sys
+
 import httpx
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "agent"))
 
 ENV_FILE = Path(__file__).resolve().parents[3] / "supabase" / "local" / ".env"
 LOCAL = {}
@@ -19,6 +23,8 @@ if ENV_FILE.exists():
 SUPABASE_URL = "http://localhost:54321"
 os.environ.setdefault("APEX_SUPABASE_URL", SUPABASE_URL)
 os.environ.setdefault("APEX_SUPABASE_ANON_KEY", LOCAL.get("ANON_KEY", "test-anon"))
+os.environ.setdefault("APEX_SUPABASE_SERVICE_ROLE_KEY", LOCAL.get("SERVICE_ROLE_KEY", ""))
+os.environ.setdefault("APEX_BRIDGE_MIN_INTERVAL_MS", "0")
 os.environ.setdefault("APEX_SUPABASE_JWT_SECRET", LOCAL.get("JWT_SECRET", "unit-test-secret-unit-test-secret-123456"))
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -26,6 +32,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.main import app  # noqa: E402
 
 PASSWORD = "Correct-Horse-9-Battery"
+ACC_DEFAULT = {"broker_name": "Vantage", "account_label": "Main", "account_number_reference": "12345678",
+               "account_type": "DEMO", "server_name": "VantageInternational-Demo"}
 
 
 def stack_up() -> bool:
