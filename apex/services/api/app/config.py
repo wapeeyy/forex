@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     webhook_tolerance_sec: int = 300
     api_rate_limit_per_min: int = 300        # per client IP on /api/v1 (in-process; see SECURITY-AUDIT M-2)
     max_body_bytes: int = 262_144
+    # Error monitoring (Sentry). Empty = off. Server-side only.
+    sentry_dsn: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:

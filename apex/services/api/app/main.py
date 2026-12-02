@@ -12,11 +12,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import errors, supabase
 from .config import check_startup_safety, get_settings
 from .errors import ApiError
+from .observability import init_sentry
 from .ratelimit import Window
 from .routers import admin, agent, billing, broker_accounts, commands, me, risk, workers
 
 settings = get_settings()
 check_startup_safety(settings)
+init_sentry(settings)
 _api_limit = Window(settings.api_rate_limit_per_min, 60)
 
 
