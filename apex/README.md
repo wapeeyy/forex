@@ -2,9 +2,10 @@
 
 Premium trading platform for MetaTrader 5 — AUTO (EA control), INDICATOR and MANUAL modes.
 
-> **Status: Phase 2 — Authentication & Database.** Supabase Auth (sign-up, email verification, login, reset), profiles, roles (owner/admin/customer),
-> RLS on every table, MT5 account metadata, admin user management. **No live trading. No broker connection.**
-> See [`docs/PHASE-2-REPORT.md`](docs/PHASE-2-REPORT.md), [`docs/AUTH-AND-DATABASE.md`](docs/AUTH-AND-DATABASE.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+> **Status: private beta, demo accounts only (Phases 0–10 built).** Auth with admin TOTP, RLS everywhere, MT5 bridge
+> (read-only + PAUSE / SAFE_STOP / RESUME confirmed by the EA), risk engine, workers, subscriptions (mock). **Live trading OFF.**
+> See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/SECURITY-EXTRAS.md`](docs/SECURITY-EXTRAS.md), [`docs/LIVE-TRADING-GATE.md`](docs/LIVE-TRADING-GATE.md),
+> [`docs/EA-DEMO-TEST-CHECKLIST.md`](docs/EA-DEMO-TEST-CHECKLIST.md).
 
 ## Run locally
 Requirements: Node 20+, Python 3.11+, Docker (for the local Supabase stack).

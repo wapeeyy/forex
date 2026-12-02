@@ -7,3 +7,11 @@ out/
 .venv/
 __pycache__/
 .pytest_cache/
+.env.development
+.env.production
+.env.test
+.env.*.local
+!.env.example
+# Playwright / test output
+playwright-report/
+test-results/

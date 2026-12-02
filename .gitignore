@@ -6,3 +6,12 @@ node_modules/
 # APEX sources are versioned (compiled .ex5 stay ignored)
 !apex/bridge/mql5/*.mq5
 !ea/**/*.mq5
+# Environment files (secrets). Only *.example files are committed.
+.env
+.env.local
+.env.development
+.env.production
+.env.test
+.env.*.local
+!.env.example
+!**/.env.example
