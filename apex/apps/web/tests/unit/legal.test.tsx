@@ -32,11 +32,11 @@ describe("legal + public copy", () => {
     expect(screen.getByText(/DRAFT — pending legal review/)).toBeInTheDocument();
   });
 
-  it("pricing: INDICATOR available, MANUAL still coming soon", async () => {
+  it("pricing: INDICATOR and MANUAL available (no Coming soon)", async () => {
     const mod = await import("@/app/pricing/page");
     render(<mod.default />);
     expect(screen.getAllByText(/INDICATOR mode/)[0].closest("li")).not.toHaveTextContent("Coming soon");
-    expect(screen.getAllByText(/MANUAL mode/)[0].closest("li")).toHaveTextContent("Coming soon");
+    expect(screen.getAllByText(/MANUAL mode/)[0].closest("li")).not.toHaveTextContent("Coming soon");
     expect(screen.getAllByText(/AUTO mode/)[0].closest("li")).not.toHaveTextContent("Coming soon");
   });
 

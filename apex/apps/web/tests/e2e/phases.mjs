@@ -130,10 +130,39 @@ try {
   check(await page.getByText("Slow EMA must be longer than fast EMA").isVisible(), "P4 INDICATOR settings validation");
   await shot(page, "p4-iphone-indicator", true);
   await noOverflow(page, "P4 iPhone INDICATOR");
+  // ---------- MANUAL: three locks, review → confirm, terminal result ----------
+  sim(token);                                                    // fresh heartbeat
   await page.goto(`${BASE}/app/manual`); await settle(page);
-  check(await page.getByRole("button", { name: /Place BUY/ }).isDisabled(), "P4 MANUAL order button disabled");
-  check(await page.locator("[data-not-available]").count() >= 5, "P4 MANUAL controls marked Belum tersedia");
-  await shot(page, "p4-iphone-manual", true);
+  check(await page.getByRole("button", { name: /Review BUY order/ }).isDisabled(), "MANUAL: order disabled while off");
+  check(await page.getByText(/platform owner hasn.t switched MANUAL on/).isVisible(), "MANUAL: platform lock shown");
+  await page.fill("#confirm", "ENABLE MANUAL 51234567"); await page.fill("#maxLot", "0.1");
+  await page.getByRole("button", { name: "Turn MANUAL on" }).click();
+  await page.getByText(/MANUAL is on for this account/).waitFor();
+  sql("update platform_flags set enabled = true where key = 'manual_trading'");
+  try {
+    sim(token);
+    await page.reload(); await settle(page);
+    check(await page.locator("[data-manual-state]").innerText() === "ON", "MANUAL: account switch ON");
+    await page.fill("#m-entry", "2650"); await page.fill("#m-sl", "2640"); await page.fill("#m-tp", "2680"); await page.fill("#m-lots", "0.02");
+    await page.getByRole("button", { name: /Review BUY order/ }).click();
+    check(await page.getByText(/Confirm: BUY 0.02/).isVisible(), "MANUAL: review summary before sending");
+    await page.getByRole("button", { name: "Confirm BUY" }).click();
+    await page.getByText(/Sent to your terminal\. Waiting for the broker result/).waitFor();
+    check(sql("select status from ea_commands where type = 'OPEN_MARKET' order by requested_at desc limit 1") === "PENDING", "MANUAL: queued, NOT confirmed by HTTP success");
+    sim(token, "--commands");                                    // bridge WITHOUT InpEnableTrading
+    check(sql("select error_code from ea_commands where type = 'OPEN_MARKET' order by requested_at desc limit 1") === "trading_disabled", "MANUAL: terminal lock (InpEnableTrading=false) refuses");
+    await page.reload(); await settle(page);
+    await page.fill("#m-entry", "2650"); await page.fill("#m-sl", "2640"); await page.fill("#m-lots", "0.02");
+    await page.getByRole("button", { name: /Review BUY order/ }).click(); await page.getByRole("button", { name: "Confirm BUY" }).click();
+    await page.getByText(/Sent to your terminal/).waitFor();
+    sim(token, "--commands", "--trading");
+    await page.reload(); await settle(page);
+    check(await page.locator("[data-trade-status=CONFIRMED]").count() === 1 && await page.getByText(/Done \(broker confirmed\)/).isVisible(), "MANUAL: CONFIRMED only with terminal result (order=…)");
+    check(sql("select confirmed_state ~ '^order=[0-9]+' from ea_commands where type = 'OPEN_MARKET' and status = 'CONFIRMED' limit 1") === "t", "MANUAL: confirmed_state carries the order ticket");
+    await shot(page, "p4-iphone-manual", true);
+  } finally {
+    sql("update platform_flags set enabled = false where key = 'manual_trading'");
+  }
   await noOverflow(page, "P4 iPhone MANUAL");
 
   // ---------- Phase 7: risk ----------

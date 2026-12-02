@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Pricing", description: "APEX Starter
 const included: { label: string; soon?: boolean }[] = [
   { label: "AUTO mode — EA control (PAUSE, SAFE_STOP, RESUME)" },
   { label: "INDICATOR mode — live charts from your terminal & price alerts" },
-  { label: "MANUAL mode — order execution", soon: true },
+  { label: "MANUAL mode — market orders, close & SL/TP from your terminal (SL required)" },
   { label: "Up to 3 base EAs" },
   { label: "EA control with confirmed state" },
   { label: "Risk limits & audit log" },

@@ -1,3 +1,6 @@
+import { vi } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/lib/actions/manual", () => ({ tradeAction: vi.fn(async () => ({})), configureManualAction: vi.fn(async () => ({})) }));
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ema, macd, pivotLevels, rsi, sma, trend, validateIndicatorSettings, DEFAULT_SETTINGS } from "@/lib/indicators";
 import { riskReward, validateTicket } from "@/lib/manual";
@@ -71,15 +74,26 @@ describe("mode UIs", () => {
     const b = screen.getByRole("button");
     expect(b).toBeDisabled(); expect(b).toHaveTextContent("Belum tersedia");
   });
-  it("order ticket validates and never enables sending", () => {
-    render(<OrderTicket />);
-    fireEvent.click(screen.getByText("Check ticket"));
-    expect(screen.getByText("Enter a positive price")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Planned entry price"), { target: { value: "2650" } });
+  it("order ticket: SL required, review then confirm, disabled when MANUAL is off", () => {
+    const { unmount } = render(<OrderTicket enabled={false} maxLot={0.1} />);
+    expect(screen.getByRole("button", { name: /Review BUY order/ })).toBeDisabled();
+    expect(screen.getByText(/MANUAL is off for this account/)).toBeInTheDocument();
+    unmount();
+    render(<OrderTicket accountId="00000000-0000-0000-0000-000000000000" enabled maxLot={0.1} symbols={["XAUUSD"]} />);
+    fireEvent.change(screen.getByLabelText("Current price (reference)"), { target: { value: "2650" } });
+    fireEvent.click(screen.getByRole("button", { name: /Review BUY order/ }));
+    expect(screen.getByText("A stop loss is required")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Confirm BUY/ })).toBeNull();
     fireEvent.change(screen.getByLabelText("Stop loss"), { target: { value: "2640" } });
     fireEvent.change(screen.getByLabelText("Take profit"), { target: { value: "2680" } });
+    fireEvent.change(screen.getByLabelText("Lot size"), { target: { value: "0.2" } });
+    fireEvent.click(screen.getByRole("button", { name: /Review BUY order/ }));
+    expect(screen.getByText("Maximum 0.1 lots")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Lot size"), { target: { value: "0.05" } });
     expect(screen.getByText("1 : 3")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Place BUY/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /Review BUY order/ }));
+    expect(screen.getByText(/BUY 0.05 XAUUSD/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm BUY" })).toBeEnabled();
   });
   it("indicator workbench shows live terminal candles (never demo) and blocks invalid settings", () => {
     const candles = Array.from({ length: 60 }, (_, i) => ({ t: 1_800_000_000_000 + i * 900_000, o: 2000 + i, h: 2003 + i, l: 1998 + i, c: 2001 + i }));

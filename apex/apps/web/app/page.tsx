@@ -29,8 +29,8 @@ const modes = [
     name: "MANUAL",
     icon: MousePointerClick,
     lead: "Precise manual execution.",
-    body: "Lot size, stop loss, take profit, partial close and breakeven with a live risk/reward read-out — enabled only after the execution layer passes testing.",
-    points: ["SL / TP & breakeven", "Partial close", "Risk / reward"],
+    body: "Market orders with a required stop loss, take profit, partial close and SL/TP changes — executed by your own terminal and confirmed with the broker result.",
+    points: ["SL required · TP", "Partial close", "Broker-confirmed"],
   },
 ];
 

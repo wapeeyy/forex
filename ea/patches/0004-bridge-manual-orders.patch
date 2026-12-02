@@ -1,0 +1,127 @@
+diff --git a/apex/bridge/mql5/ApexBridgeControl.mq5 b/apex/bridge/mql5/ApexBridgeControl.mq5
+index 525382b..db90361 100644
+--- a/apex/bridge/mql5/ApexBridgeControl.mq5
++++ b/apex/bridge/mql5/ApexBridgeControl.mq5
+@@ -21,6 +21,8 @@ input string InpChartSymbols = "";      // INDICATOR: symbols to send candles fo
+ input bool   InpEnableCommands = false; // Process APEX commands (off by default)
+ input bool   InpSyncRiskLimits = true;  // Copy APEX risk ceilings into the terminal for the EA hook
+ input int    InpEaAckTimeoutSec = 30;  // Wait this long for the strategy EA to apply a command (then FAILED ea_no_ack)
++input bool   InpEnableTrading = false; // MANUAL: execute orders requested in APEX (market open, close, SL/TP). OFF by default.
++input int    InpMaxDeviationPts = 30;  // MANUAL: max slippage in points for market orders
+ 
+ #define APEX_BRIDGE_VERSION "ctl-1.1"
+ #include "ApexBridgeCommon.mqh"
+diff --git a/apex/bridge/mql5/ApexCommands.mqh b/apex/bridge/mql5/ApexCommands.mqh
+index 75cd4bc..2cac3a1 100644
+--- a/apex/bridge/mql5/ApexCommands.mqh
++++ b/apex/bridge/mql5/ApexCommands.mqh
+@@ -10,7 +10,15 @@
+ //|  ACKNOWLEDGED → write REQ_MODE/REQ_SEQ → wait for the EA hook's  |
+ //|  ACK_SEQ → POST CONFIRMED (ea_ack=<seq>), or FAILED ea_no_ack on |
+ //|  timeout. Last processed seq persisted (no replays).             |
++//|                                                                  |
++//|  MANUAL (OPEN_MARKET / CLOSE_POSITION / MODIFY_SLTP) runs ONLY   |
++//|  when InpEnableTrading=true. Each order: SL required, volume     |
++//|  normalised and capped by the local RISK_MAX_LOT, magic 888555,  |
++//|  executed once (seq persisted before acting), CONFIRMED only     |
++//|  with the broker result (order=<ticket>), else FAILED + retcode. |
+ //+------------------------------------------------------------------+
++#include <Trade\Trade.mqh>
++#define APEX_MANUAL_MAGIC 888555
+ long   g_lastCmdSeq = 0;
+ string g_cmdSeqGV   = "";
+ 
+@@ -111,6 +119,79 @@ void CheckEaAcks()
+      }
+   }
+ 
++//--- MANUAL orders ------------------------------------------------------------------------------
++string RetcodeText(CTrade &t) { return IntegerToString((int)t.ResultRetcode()) + " " + t.ResultRetcodeDescription(); }
++
++void ExecTrade(string id, long seq, string type, string sym, string side, double vol, double sl, double tp, string ticketStr)
++  {
++   CTrade t;
++   t.SetExpertMagicNumber(APEX_MANUAL_MAGIC);
++   t.SetDeviationInPoints(MathMax(0, InpMaxDeviationPts));
++   string tag = "APEX manual #" + IntegerToString(seq);
++
++   if(type == "OPEN_MARKET")
++     {
++      if(!SymbolSelect(sym, true)) { Ack(id, "FAILED", "", "unknown_symbol", "Symbol not available in this terminal: " + sym); return; }
++      if(SymbolInfoInteger(sym, SYMBOL_TRADE_MODE) != SYMBOL_TRADE_MODE_FULL) { Ack(id, "FAILED", "", "trade_disabled", "Trading is not allowed on " + sym); return; }
++      if(sl <= 0) { Ack(id, "FAILED", "", "sl_required", "Stop loss is required"); return; }
++      double step = SymbolInfoDouble(sym, SYMBOL_VOLUME_STEP), vmin = SymbolInfoDouble(sym, SYMBOL_VOLUME_MIN), vmax = SymbolInfoDouble(sym, SYMBOL_VOLUME_MAX);
++      double v = (step > 0) ? MathFloor(vol / step + 1e-9) * step : vol;
++      double localMax = GlobalVariableCheck(ApexGV("RISK_MAX_LOT")) ? GlobalVariableGet(ApexGV("RISK_MAX_LOT")) : 0;
++      if(v < vmin || v > vmax) { Ack(id, "FAILED", "", "bad_volume", "Volume " + DoubleToString(vol, 2) + " outside " + DoubleToString(vmin, 2) + "-" + DoubleToString(vmax, 2)); return; }
++      if(localMax > 0 && v > localMax + 1e-9) { Ack(id, "FAILED", "", "risk_max_lot", "Volume exceeds the local risk ceiling " + DoubleToString(localMax, 2)); return; }
++      int dg = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
++      double bid = SymbolInfoDouble(sym, SYMBOL_BID), ask = SymbolInfoDouble(sym, SYMBOL_ASK);
++      double minDist = SymbolInfoInteger(sym, SYMBOL_TRADE_STOPS_LEVEL) * SymbolInfoDouble(sym, SYMBOL_POINT);
++      sl = NormalizeDouble(sl, dg); tp = (tp > 0) ? NormalizeDouble(tp, dg) : 0;
++      bool buy = (side == "BUY");
++      if(!buy && side != "SELL") { Ack(id, "FAILED", "", "bad_side", "Side must be BUY or SELL"); return; }
++      if(buy  && (sl >= bid - minDist || (tp > 0 && tp <= ask + minDist))) { Ack(id, "FAILED", "", "bad_stops", "BUY needs SL below and TP above the price (stops level)"); return; }
++      if(!buy && (sl <= ask + minDist || (tp > 0 && tp >= bid - minDist))) { Ack(id, "FAILED", "", "bad_stops", "SELL needs SL above and TP below the price (stops level)"); return; }
++      Ack(id, "EXECUTING", "", "", "");
++      bool ok = buy ? t.Buy(v, sym, 0, sl, tp, tag) : t.Sell(v, sym, 0, sl, tp, tag);
++      uint rc = t.ResultRetcode();
++      if(ok && (rc == TRADE_RETCODE_DONE || rc == TRADE_RETCODE_DONE_PARTIAL) && t.ResultOrder() > 0)
++        {
++         Ack(id, "CONFIRMED", "order=" + IntegerToString((long)t.ResultOrder()) + ";price=" + DoubleToString(t.ResultPrice(), dg) + ";vol=" + DoubleToString(t.ResultVolume(), 2), "",
++             side + " " + DoubleToString(t.ResultVolume(), 2) + " " + sym + " @ " + DoubleToString(t.ResultPrice(), dg));
++         Print("APEX Bridge: MANUAL #", seq, " ", side, " ", DoubleToString(v, 2), " ", sym, " done, order ", t.ResultOrder());
++        }
++      else
++         Ack(id, "FAILED", "", "broker_rejected", "Broker: " + RetcodeText(t));
++      return;
++     }
++
++   ulong ticket = (ulong)StringToInteger(ticketStr);
++   if(ticket == 0 || !PositionSelectByTicket(ticket)) { Ack(id, "FAILED", "", "no_position", "Position " + ticketStr + " not found"); return; }
++   string psym = PositionGetString(POSITION_SYMBOL);
++   int pdg = (int)SymbolInfoInteger(psym, SYMBOL_DIGITS);
++
++   if(type == "CLOSE_POSITION")
++     {
++      double pv = PositionGetDouble(POSITION_VOLUME);
++      Ack(id, "EXECUTING", "", "", "");
++      bool ok = (vol > 0 && vol < pv) ? t.PositionClosePartial(ticket, vol) : t.PositionClose(ticket);
++      uint rc = t.ResultRetcode();
++      if(ok && (rc == TRADE_RETCODE_DONE || rc == TRADE_RETCODE_DONE_PARTIAL))
++         Ack(id, "CONFIRMED", "order=" + IntegerToString((long)(t.ResultOrder() > 0 ? t.ResultOrder() : ticket)) + ";price=" + DoubleToString(t.ResultPrice(), pdg), "",
++             "Closed " + ticketStr + " @ " + DoubleToString(t.ResultPrice(), pdg));
++      else
++         Ack(id, "FAILED", "", "broker_rejected", "Broker: " + RetcodeText(t));
++      return;
++     }
++
++   if(type == "MODIFY_SLTP")
++     {
++      if(sl <= 0) { Ack(id, "FAILED", "", "sl_required", "Stop loss is required"); return; }
++      Ack(id, "EXECUTING", "", "", "");
++      bool ok = t.PositionModify(ticket, NormalizeDouble(sl, pdg), tp > 0 ? NormalizeDouble(tp, pdg) : 0);
++      if(ok && t.ResultRetcode() == TRADE_RETCODE_DONE)
++         Ack(id, "CONFIRMED", "order=" + ticketStr + ";sl=" + DoubleToString(sl, pdg) + ";tp=" + DoubleToString(tp, pdg), "", "SL/TP updated on " + ticketStr);
++      else
++         Ack(id, "FAILED", "", "broker_rejected", "Broker: " + RetcodeText(t));
++     }
++  }
++
+ void ProcessCommands()
+   {
+    if(g_cmdSeqGV == "")
+@@ -141,6 +222,13 @@ void ProcessCommands()
+       if((long)TimeGMT() >= expires) { Print("APEX Bridge: command #", seq, " expired before execution — skipped."); continue; }
+       if(!Ack(id, "ACKNOWLEDGED", "", "", "")) continue;   // server refused (expired/final) → do nothing
+ 
++      if(type == "OPEN_MARKET" || type == "CLOSE_POSITION" || type == "MODIFY_SLTP")
++        {
++         if(!InpEnableTrading) { Ack(id, "FAILED", "", "trading_disabled", "MANUAL is off on this terminal (InpEnableTrading=false)"); continue; }
++         if(ArraySize(p) < 11) { Ack(id, "FAILED", "", "bad_command", "Missing order parameters"); continue; }
++         ExecTrade(id, seq, type, p[5], p[6], StringToDouble(p[7]), StringToDouble(p[8]), StringToDouble(p[9]), p[10]);
++         continue;
++        }
+       if(type == "CLOSE_ALL")
+         {
+          Ack(id, "FAILED", "", "not_supported", "This bridge build cannot change positions");

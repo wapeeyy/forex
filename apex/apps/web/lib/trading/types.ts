@@ -52,7 +52,7 @@ export interface ActivityItem { id: string; title: string; message: string; at: 
 
 export type CommandStatus = "PENDING" | "ACKNOWLEDGED" | "EXECUTING" | "CONFIRMED" | "FAILED" | "EXPIRED";
 export interface EaCommand {
-  id: string; seq: number; type: "START" | "PAUSE" | "RESUME" | "SAFE_STOP" | "CLOSE_ALL"; status: CommandStatus;
+  id: string; seq: number; type: "START" | "PAUSE" | "RESUME" | "SAFE_STOP" | "CLOSE_ALL" | "OPEN_MARKET" | "CLOSE_POSITION" | "MODIFY_SLTP"; status: CommandStatus;
   requested_by: string; requested_at: string; expires_at: string; acknowledged_at: string | null; completed_at: string | null;
   confirmed_state: string | null; result_message: string | null; error_code: string | null;
 }

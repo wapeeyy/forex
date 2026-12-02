@@ -13,7 +13,7 @@ import argparse
 import json
 import random
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -29,7 +29,7 @@ class SimState:
     ea_state: str | None = None
     broker_connected: bool = True
     seed: int = 7
-    positions: list[dict] = field(default_factory=list)
+    positions: list[dict] | None = None     # None = two default demo positions
     hook_active: bool | None = None       # simulates the optional strategy-EA hook
     entries_allowed: bool | None = None
     last_cmd_seq: int = 0                 # persisted by a real bridge (GlobalVariable)
@@ -37,7 +37,7 @@ class SimState:
     def __post_init__(self):
         self.rng = random.Random(self.seed)
         self.price = 2650.0
-        if not self.positions:
+        if self.positions is None:
             self.positions = [
                 {"ticket": "910001", "symbol": "XAUUSD", "type": "BUY", "volume": 0.05, "price_open": 2648.4, "sl": 2638.0, "tp": 2670.0, "magic": 888444},
                 {"ticket": "910002", "symbol": "XAUUSD", "type": "BUY", "volume": 0.07, "price_open": 2645.9, "sl": 2638.0, "tp": 2670.0, "magic": 888444},
@@ -72,8 +72,43 @@ def build_payload(st: SimState, now: datetime | None = None) -> dict:
 EFFECT = {"START": (True, "RUNNING"), "RESUME": (True, "RUNNING"), "PAUSE": (False, "PAUSED"), "SAFE_STOP": (False, "STOPPED")}
 
 
+TRADE_TYPES = {"OPEN_MARKET", "CLOSE_POSITION", "MODIFY_SLTP"}
+
+
+def sim_trade(client: httpx.Client, h: dict, c: dict, st: SimState, trading: bool) -> str:
+    """MANUAL, SIMULATED (mirrors ExecTrade in patch 0004): InpEnableTrading off → FAILED; else fake fill → CONFIRMED order=<n>."""
+    ack = lambda body: client.post(f"/v1/agent/commands/{c['id']}/ack", headers=h, json=body)  # noqa: E731
+    if not trading:
+        ack({"status": "FAILED", "error_code": "trading_disabled", "message": "MANUAL is off on this terminal (InpEnableTrading=false)"})
+        return "failed_trading_disabled"
+    p = c.get("params") or {}
+    ack({"status": "EXECUTING"})
+    if c["type"] == "OPEN_MARKET":
+        ticket = str(900000 + c["seq"])
+        st.positions.append({"ticket": ticket, "symbol": p["symbol"], "type": p["side"], "volume": float(p["volume"]), "price_open": st.price,
+                             "price_current": st.price, "sl": float(p["sl"]), "tp": float(p.get("tp") or 0), "profit": 0.0, "magic": 888555,
+                             "time": datetime.now(timezone.utc).isoformat()})
+        state, msg = f"order={ticket};price={st.price:.2f};vol={float(p['volume']):.2f}", f"{p['side']} {float(p['volume']):.2f} {p['symbol']} (simulated fill)"
+    else:
+        pos = next((x for x in st.positions if str(x["ticket"]) == str(p.get("ticket"))), None)
+        if not pos:
+            ack({"status": "FAILED", "error_code": "no_position", "message": f"Position {p.get('ticket')} not found"}); return "failed_no_position"
+        if c["type"] == "CLOSE_POSITION":
+            vol = float(p.get("volume") or 0)
+            if 0 < vol < pos["volume"]:
+                pos["volume"] = round(pos["volume"] - vol, 2)
+            else:
+                st.positions.remove(pos)
+            state, msg = f"order={pos['ticket']};price={st.price:.2f}", f"Closed {pos['ticket']} (simulated)"
+        else:
+            pos["sl"], pos["tp"] = float(p["sl"]), float(p.get("tp") or 0)
+            state, msg = f"order={pos['ticket']};sl={pos['sl']};tp={pos['tp']}", f"SL/TP updated on {pos['ticket']} (simulated)"
+    r = ack({"status": "CONFIRMED", "confirmed_state": state, "message": msg})
+    return "confirmed" if r.status_code == 200 else f"confirm_rejected:{r.status_code}"
+
+
 def process_commands(client: httpx.Client, token: str, st: SimState, now_epoch: float | None = None,
-                     crash_after_ack: bool = False) -> list[tuple[str, str]]:
+                     crash_after_ack: bool = False, trading: bool = False) -> list[tuple[str, str]]:
     """Poll → (skip expired) → ACKNOWLEDGED → EA hook applies → CONFIRMED with ea_ack=<seq> (no hook → FAILED ea_no_ack).
     Mirrors ApexCommands.mqh. Returns [(command_id, outcome)]."""
     h = {"Authorization": f"Agent {token}"}
@@ -90,6 +125,8 @@ def process_commands(client: httpx.Client, token: str, st: SimState, now_epoch: 
             out.append((c["id"], f"ack_rejected:{a.json()['error']['code']}")); continue
         if crash_after_ack:
             out.append((c["id"], "crashed")); return out
+        if c["type"] in TRADE_TYPES:
+            out.append((c["id"], sim_trade(client, h, c, st, trading))); continue
         if c["type"] not in EFFECT:
             client.post(f"/v1/agent/commands/{c['id']}/ack", headers=h, json={
                 "status": "FAILED", "error_code": "not_supported", "message": "This bridge build cannot change positions"})
@@ -139,6 +176,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--broker-down", action="store_true")
     ap.add_argument("--commands", action="store_true", help="also poll and process non-trading commands")
     ap.add_argument("--hook", action="store_true", help="simulate a strategy EA with ApexEaHook (acks commands); without it commands end FAILED ea_no_ack")
+    ap.add_argument("--trading", action="store_true", help="with --commands: simulate InpEnableTrading=true (fake fills for MANUAL)")
     ap.add_argument("--candles", default="", help="comma-separated symbols: also send SIMULATED candles (INDICATOR)")
     ap.add_argument("--state-file", default=".bridge_sim_seq.json", help="persists seq so restarts don't replay")
     a = ap.parse_args(argv)
@@ -147,17 +185,17 @@ def main(argv: list[str] | None = None) -> int:
     seq = saved.get("seq", 0)
     st = SimState(a.login, a.server, seq=seq, ea_state=a.ea_state, broker_connected=not a.broker_down,
                   hook_active=True if a.hook else None, entries_allowed=True if a.hook else None,
-                  last_cmd_seq=saved.get("last_cmd_seq", 0))
+                  last_cmd_seq=saved.get("last_cmd_seq", 0), positions=saved.get("positions"))
     with httpx.Client(base_url=a.url, timeout=5) as c:
         n = 0
         if a.candles:
             send_candles(c, a.token, [x for x in a.candles.split(",") if x])
         while True:
             if a.commands:
-                for cid, outcome in process_commands(c, a.token, st):
+                for cid, outcome in process_commands(c, a.token, st, trading=a.trading):
                     print(f"[sim] command {cid}: {outcome}")
             r = send(c, a.token, build_payload(st))
-            sf.write_text(json.dumps({"seq": st.seq, "last_cmd_seq": st.last_cmd_seq}))
+            sf.write_text(json.dumps({"seq": st.seq, "last_cmd_seq": st.last_cmd_seq, "positions": st.positions}))
             print(f"[sim] seq={st.seq} → {r.status_code} {r.text[:120]}")
             n += 1
             if a.count and n >= a.count:

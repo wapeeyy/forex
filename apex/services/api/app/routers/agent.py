@@ -20,6 +20,7 @@ from ..ratelimit import MinInterval
 from ..supabase import Rest
 
 router = APIRouter(prefix="/v1/agent", tags=["agent"])
+TRADE_TYPES = {"OPEN_MARKET", "CLOSE_POSITION", "MODIFY_SLTP"}
 _limiter: MinInterval | None = None
 
 
@@ -172,7 +173,8 @@ _AGENT_ERR = {"invalid_token": (401, "Invalid or revoked agent token"), "account
               "expired": (409, "Command expired — do not execute"), "invalid_transition": (409, "Invalid state transition"),
               "confirmation_requires_state": (422, "CONFIRMED requires the terminal-reported state"),
               "ea_ack_required": (409, "CONFIRMED requires the strategy EA acknowledgement (ea_ack=<seq>)"),
-              "bad_payload": (422, "Too many bars or malformed payload")}
+              "bad_payload": (422, "Too many bars or malformed payload"),
+              "trade_result_required": (409, "CONFIRMED for a trade requires the terminal result (order=<ticket>)")}
 
 
 def _agent_fail(res: dict):
@@ -191,8 +193,12 @@ async def poll_commands(request: Request, after_seq: int = Query(0, ge=0, le=2**
         await _log(db, None, token[:12], res.get("code", "poll_rejected"), "command poll rejected", request.client.host if request.client else None)
         _agent_fail(res)
     cmds = res["commands"]
-    if format == "lines":   # simple format for MQL5: CMD|id|seq|type|expires_epoch
-        return PlainTextResponse("".join(f"CMD|{c['id']}|{c['seq']}|{c['type']}|{c['expires_epoch']}\n" for c in cmds))
+    if format == "lines":   # MQL5: CMD|id|seq|type|expires_epoch|symbol|side|volume|sl|tp|ticket (trade fields empty for EA commands)
+        def line(c: dict) -> str:
+            p = c.get("params") or {}
+            f = [p.get(k, "") for k in ("symbol", "side", "volume", "sl", "tp", "ticket")] if c["type"] in TRADE_TYPES else [""] * 6
+            return "|".join(["CMD", str(c["id"]), str(c["seq"]), c["type"], str(c["expires_epoch"]), *map(str, f)]) + "\n"
+        return PlainTextResponse("".join(line(c) for c in cmds))
     return {"data": cmds, "meta": {"server_time": datetime.now(timezone.utc).isoformat()}}
 
 
