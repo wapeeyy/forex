@@ -101,9 +101,16 @@ try {
   await page.reload(); await settle(page);
   check(await page.locator("[data-command-status=PENDING]").count() === 1, "P6 history: Requested — waiting for terminal");
   await shot(page, "p6-iphone-auto-requested", true);
-  sim(token, "--commands");
+  sim(token, "--commands");   // bridge without the EA hook: never "Confirmed"
   await page.reload(); await settle(page);
-  check(await page.locator("[data-command-status=CONFIRMED]").count() === 1 && await page.getByText(/terminal: entries=off/).isVisible(), "P6 history: Confirmed by terminal with read-back");
+  check(await page.locator("[data-command-status=CONFIRMED]").count() === 0 && await page.getByText(/EA did not apply it/).isVisible(), "P6 no EA ack → FAILED, never Confirmed");
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Request pause" }).click();
+  await page.getByText(/Requested\. Waiting for the terminal/).waitFor();
+  await page.keyboard.press("Escape");
+  sim(token, "--commands", "--hook");   // EA hook applies and acknowledges
+  await page.reload(); await settle(page);
+  check(await page.locator("[data-command-status=CONFIRMED]").count() === 1 && await page.getByText(/EA: ea_ack=\d+;mode=2;entries=off/).isVisible(), "P6 history: Confirmed by EA (ea_ack)");
   await shot(page, "p6-iphone-auto-confirmed", true);
   await noOverflow(page, "P4 iPhone AUTO");
 

@@ -27,7 +27,7 @@ export function demoActivity(now = Date.now()): ActivityItem[] {
   const t = (m: number) => new Date(now - m * 60_000).toISOString();
   return [
     { id: "a1", kind: "TRADE", title: "Position opened (demo)", message: "BUY 0.07 XAUUSD @ 2648.10", at: t(42) },
-    { id: "a2", kind: "EA", title: "EA paused (demo)", message: "Confirmed by terminal", at: t(95) },
+    { id: "a2", kind: "EA", title: "EA paused (demo)", message: "Confirmed by EA (demo)", at: t(95) },
     { id: "a3", kind: "TRADE", title: "Take profit (demo)", message: "SELL 0.05 XAUUSD +52.40", at: t(180) },
   ];
 }

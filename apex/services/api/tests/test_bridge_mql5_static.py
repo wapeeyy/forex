@@ -56,14 +56,34 @@ def test_command_safety_order():
     i_persist = body.index("GlobalVariableSet(g_cmdSeqGV")
     i_expiry = body.index("if((long)TimeGMT() >= expires)")
     i_ack = body.index('Ack(id, "ACKNOWLEDGED"')
-    i_apply = body.index("ApplyMode(mode)")
-    i_confirm = body.index('Ack(id, "CONFIRMED", readback')
-    assert i_seen < i_persist < i_expiry < i_ack < i_apply < i_confirm
+    i_req = body.index("RequestMode(mode, seq)")
+    i_wait = body.index("WaitAdd(id, seq, mode")
+    assert i_seen < i_persist < i_expiry < i_ack < i_req < i_wait
+    assert '"CONFIRMED"' not in body                        # the poll loop itself never confirms
+
+
+def test_confirmed_only_after_ea_ack():
+    body = CMDS[CMDS.index("void CheckEaAcks"):CMDS.index("void ProcessCommands")]
+    assert body.count('"CONFIRMED"') == 1 and CMDS.count('"CONFIRMED"') == 1
+    i_match = body.index("if(ackSeq == g_waitSeq[i] && ackMode == g_waitMode[i])")
+    assert i_match < body.index('"CONFIRMED"')
+    assert '"ea_ack=" + IntegerToString(g_waitSeq[i])' in body
+    assert '"ea_no_ack"' in body and '"superseded"' in body
+    req = CMDS[CMDS.index("void RequestMode"):CMDS.index("string g_waitId")]
+    assert 'if(mode != 1) GlobalVariableSet(ApexGV("ENTRIES"), 0);' in req
+    assert req.index('"REQ_MODE"') < req.index('"REQ_SEQ"')   # seq written last
+
+
+def test_bridge_ts_only_when_commands_can_reach_the_ea():
+    assert 'if(g_commandsOn) GlobalVariableSet(ApexGV("BRIDGE_TS")' in COMMON
+    assert "g_commandsOn = InpEnableCommands;" in CTL and "g_commandsOn" not in RO
 
 
 def test_hook_only_gates_entries():
-    assert "ApexEntriesAllowed" in HOOK and "ApexHookBeat" in HOOK
-    assert "PositionsTotal()" in HOOK   # reads only
+    for fn in ("bool ApexEntriesAllowed(double newLots, string &why)", "void ApexHookTick()", "bool ApexHookInit(string eaId, ulong magic)",
+               "bool ApexSafeStopActive()"):
+        assert fn in HOOK, fn
+    assert "PositionsTotal()" in HOOK and "OrdersTotal()" in HOOK   # reads only
 
 
 def test_owner_ea_unchanged_marker():

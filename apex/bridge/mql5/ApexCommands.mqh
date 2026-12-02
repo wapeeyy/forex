@@ -7,8 +7,9 @@
 //|  management are never touched. CLOSE_ALL is always refused.      |
 //|                                                                  |
 //|  Flow per command: skip if expired (terminal clock) → POST ack   |
-//|  ACKNOWLEDGED → set flag → read flag back → POST CONFIRMED with   |
-//|  the read-back state. Last processed seq persisted (no replays). |
+//|  ACKNOWLEDGED → write REQ_MODE/REQ_SEQ → wait for the EA hook's  |
+//|  ACK_SEQ → POST CONFIRMED (ea_ack=<seq>), or FAILED ea_no_ack on |
+//|  timeout. Last processed seq persisted (no replays).             |
 //+------------------------------------------------------------------+
 long   g_lastCmdSeq = 0;
 string g_cmdSeqGV   = "";
@@ -50,15 +51,64 @@ bool Ack(string id, string status, string confirmedState, string errorCode, stri
   }
 
 // mode: 1 RUNNING (entries allowed), 2 PAUSED, 3 STOPPED (safe stop)
-string ApplyMode(int mode)
+// The bridge only REQUESTS a mode. The strategy EA (ApexEaHook.mqh) applies it and writes ACK_SEQ/ACK_MODE.
+// CONFIRMED is sent only after that EA ack; no ack in time -> FAILED "ea_no_ack" (UI never shows Confirmed).
+void RequestMode(int mode, long seq)
   {
-   GlobalVariableSet(ApexGV("MODE"), mode);
-   GlobalVariableSet(ApexGV("ENTRIES"), mode == 1 ? 1 : 0);
+   if(mode != 1) GlobalVariableSet(ApexGV("ENTRIES"), 0);   // stop requests block entries at once (fail-safe)
+   GlobalVariableSet(ApexGV("REQ_MODE"), mode);
+   GlobalVariableSet(ApexGV("REQ_SEQ"), (double)seq);       // seq last: the hook keys on it
    GlobalVariablesFlush();
-   bool entries = GlobalVariableGet(ApexGV("ENTRIES")) > 0.5;           // read back from the terminal
-   int  rbMode  = (int)GlobalVariableGet(ApexGV("MODE"));
-   bool hookAlive = GlobalVariableCheck(ApexGV("HOOK_TS")) && (TimeGMT() - (datetime)GlobalVariableGet(ApexGV("HOOK_TS"))) <= 30;
-   return "entries=" + (entries ? "on" : "off") + ";mode=" + IntegerToString(rbMode) + ";hook=" + (hookAlive ? "yes" : "no");
+  }
+
+string g_waitId[];
+long   g_waitSeq[];
+int    g_waitMode[];
+long   g_waitUntil[];
+
+void WaitAdd(string id, long seq, int mode, long until)
+  {
+   int n = ArraySize(g_waitId);
+   ArrayResize(g_waitId, n + 1); ArrayResize(g_waitSeq, n + 1); ArrayResize(g_waitMode, n + 1); ArrayResize(g_waitUntil, n + 1);
+   g_waitId[n] = id; g_waitSeq[n] = seq; g_waitMode[n] = mode; g_waitUntil[n] = until;
+  }
+
+void WaitRemove(int i)
+  {
+   int n = ArraySize(g_waitId);
+   for(int k = i; k < n - 1; k++)
+     { g_waitId[k] = g_waitId[k + 1]; g_waitSeq[k] = g_waitSeq[k + 1]; g_waitMode[k] = g_waitMode[k + 1]; g_waitUntil[k] = g_waitUntil[k + 1]; }
+   ArrayResize(g_waitId, n - 1); ArrayResize(g_waitSeq, n - 1); ArrayResize(g_waitMode, n - 1); ArrayResize(g_waitUntil, n - 1);
+  }
+
+// Called every timer tick: confirm commands the EA has acknowledged, fail the ones it did not.
+void CheckEaAcks()
+  {
+   long ackSeq  = GlobalVariableCheck(ApexGV("ACK_SEQ")) ? (long)GlobalVariableGet(ApexGV("ACK_SEQ")) : 0;
+   int  ackMode = GlobalVariableCheck(ApexGV("ACK_MODE")) ? (int)GlobalVariableGet(ApexGV("ACK_MODE")) : 0;
+   for(int i = ArraySize(g_waitId) - 1; i >= 0; i--)
+     {
+      string id = g_waitId[i];
+      if(ackSeq == g_waitSeq[i] && ackMode == g_waitMode[i])
+        {
+         bool entries = GlobalVariableCheck(ApexGV("ENTRIES")) && GlobalVariableGet(ApexGV("ENTRIES")) > 0.5;
+         string state = "ea_ack=" + IntegerToString(g_waitSeq[i]) + ";mode=" + IntegerToString(ackMode) + ";entries=" + (entries ? "on" : "off");
+         Ack(id, "CONFIRMED", state, "", "");
+         Print("APEX Bridge: command #", g_waitSeq[i], " confirmed by EA → ", state);
+         WaitRemove(i);
+        }
+      else if(ackSeq > g_waitSeq[i])
+        {
+         Ack(id, "FAILED", "", "superseded", "A newer command was applied by the EA first");
+         WaitRemove(i);
+        }
+      else if((long)TimeGMT() >= g_waitUntil[i])
+        {
+         Ack(id, "FAILED", "", "ea_no_ack", "The strategy EA did not apply the command (hook missing, EA stopped or pending orders left)");
+         Print("APEX Bridge: command #", g_waitSeq[i], " NOT confirmed — no EA acknowledgement.");
+         WaitRemove(i);
+        }
+     }
   }
 
 void ProcessCommands()
@@ -68,6 +118,7 @@ void ProcessCommands()
       g_cmdSeqGV = ApexGV("CMD_SEQ");
       if(GlobalVariableCheck(g_cmdSeqGV)) g_lastCmdSeq = (long)GlobalVariableGet(g_cmdSeqGV);
      }
+   CheckEaAcks();
    string resp;
    int code = HttpCall("GET", "/v1/agent/commands?format=lines&after_seq=" + IntegerToString(g_lastCmdSeq), "", resp);
    if(code != 200) { if(code != -1) LogThrottled("command poll HTTP " + IntegerToString(code)); return; }
@@ -97,9 +148,9 @@ void ProcessCommands()
         }
       int mode = (type == "START" || type == "RESUME") ? 1 : (type == "PAUSE") ? 2 : (type == "SAFE_STOP") ? 3 : 0;
       if(mode == 0) { Ack(id, "FAILED", "", "unknown_type", "Unknown command type"); continue; }
-      string readback = ApplyMode(mode);
-      Ack(id, "CONFIRMED", readback, "", "");
-      Print("APEX Bridge: command #", seq, " ", type, " → ", readback);
+      RequestMode(mode, seq);
+      WaitAdd(id, seq, mode, MathMin(expires - 2, (long)TimeGMT() + MathMax(10, InpEaAckTimeoutSec)));
+      Print("APEX Bridge: command #", seq, " ", type, " → requested, waiting for EA acknowledgement");
      }
   }
 

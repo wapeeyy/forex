@@ -3,3 +3,6 @@ node_modules/
 .dev.vars
 *.mq5
 *.ex5
+# APEX sources are versioned (compiled .ex5 stay ignored)
+!apex/bridge/mql5/*.mq5
+!ea/**/*.mq5

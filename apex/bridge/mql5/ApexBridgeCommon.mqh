@@ -99,6 +99,7 @@ string PositionsJson()
 //--- EA state: only reported when the optional strategy-EA hook is alive (see ApexEaHook.mqh).
 //    Without a fresh hook beat the state is null and APEX shows UNKNOWN.
 bool g_reportHook = false;   // set true by ApexBridgeControl; ReadOnly never reports EA state
+bool g_commandsOn = false;   // true only when ApexBridgeControl processes commands (BRIDGE_TS for the EA fail-safe)
 string ApexGV(string name) { return "APEX_" + IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + "_" + name; }
 
 string EaJson()
@@ -165,6 +166,7 @@ void SendHeartbeat()
    int code = WebRequest("POST", url + "/v1/agent/heartbeat", headers, InpTimeoutMs, data, result, respHeaders);
    if(code == 200)
      {
+      if(g_commandsOn) GlobalVariableSet(ApexGV("BRIDGE_TS"), (double)TimeGMT());   // APEX can reach the EA → hook may allow entries
       if(g_failures > 0) Print("APEX Bridge: reconnected after ", g_failures, " failed attempt(s).");
       g_failures = 0;
       return;

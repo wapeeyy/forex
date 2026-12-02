@@ -1,11 +1,11 @@
 import type { CommandStatus } from "./types";
 
-/** User-facing meaning of each state. Only CONFIRMED means the terminal reported doing it. */
+/** User-facing meaning of each state. Only CONFIRMED means the strategy EA itself acknowledged applying it. */
 export const COMMAND_STATUS: Record<CommandStatus, { label: string; tone: "neutral" | "info" | "positive" | "negative" | "warning"; final: boolean }> = {
   PENDING: { label: "Requested — waiting for terminal", tone: "neutral", final: false },
-  ACKNOWLEDGED: { label: "Received by terminal", tone: "info", final: false },
+  ACKNOWLEDGED: { label: "Received by terminal — waiting for EA", tone: "info", final: false },
   EXECUTING: { label: "Received by terminal — executing", tone: "info", final: false },
-  CONFIRMED: { label: "Confirmed by terminal", tone: "positive", final: true },
+  CONFIRMED: { label: "Confirmed by EA", tone: "positive", final: true },
   FAILED: { label: "Failed", tone: "negative", final: true },
   EXPIRED: { label: "Expired — not executed", tone: "warning", final: true },
 };

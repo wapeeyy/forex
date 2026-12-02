@@ -72,7 +72,7 @@ def test_full_lifecycle_confirmed_by_terminal(client, users):
     out = process_commands(client, tok, st)
     assert out == [(cid, "confirmed")]
     row = db_exec("select status::text, confirmed_state, acknowledged_at is not null, completed_at is not null from ea_commands where id=%s", cid)[0]
-    assert row[0] == "CONFIRMED" and "entries=off" in row[1] and row[2] and row[3]
+    assert row[0] == "CONFIRMED" and "entries=off" in row[1] and "ea_ack=" in row[1] and row[2] and row[3]
     send(client, tok, build_payload(st))
     s = client.get(f"/api/v1/broker-accounts/{a['id']}/state", headers=u["h"]).json()["data"]
     assert s["snapshot"]["entries_allowed"] is False and s["display_state"] == "PAUSED"
@@ -150,7 +150,14 @@ def test_invalid_transitions_and_confirmation_needs_state(client, users):
     assert client.post(f"/v1/agent/commands/{cid}/ack", json={"status": "CONFIRMED", "confirmed_state": "x"}, headers=h).status_code == 409
     client.post(f"/v1/agent/commands/{cid}/ack", json={"status": "ACKNOWLEDGED"}, headers=h)
     assert client.post(f"/v1/agent/commands/{cid}/ack", json={"status": "CONFIRMED"}, headers=h).status_code == 422
-    assert client.post(f"/v1/agent/commands/{cid}/ack", json={"status": "CONFIRMED", "confirmed_state": "entries=off"}, headers=h).status_code == 200
+    # a terminal flag read-back alone is NOT an EA acknowledgement
+    r = client.post(f"/v1/agent/commands/{cid}/ack", json={"status": "CONFIRMED", "confirmed_state": "entries=off"}, headers=h)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "ea_ack_required"
+    seq = db_exec("select seq from ea_commands where id=%s", cid)[0][0]
+    r = client.post(f"/v1/agent/commands/{cid}/ack", json={"status": "CONFIRMED", "confirmed_state": f"ea_ack={seq + 1};mode=2"}, headers=h)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "ea_ack_required"     # ack for another command
+    assert status_of(cid) == "ACKNOWLEDGED"
+    assert client.post(f"/v1/agent/commands/{cid}/ack", json={"status": "CONFIRMED", "confirmed_state": f"ea_ack={seq};mode=2;entries=off"}, headers=h).status_code == 200
     assert client.post(f"/v1/agent/commands/{cid}/ack", json={"status": "FAILED"}, headers=h).status_code == 409
 
 
@@ -192,3 +199,15 @@ def test_customer_cannot_write_commands_directly(client, users):
                    headers={"apikey": LOCAL["ANON_KEY"], "Authorization": f"Bearer {u['token']}"})
     assert r.status_code in (401, 403)
     assert rpc(u, "bridge_ack_command", {"_token_hash": "x", "_id": str(uuid.uuid4()), "_status": "CONFIRMED"}).status_code in (401, 403, 404)
+
+
+def test_no_ea_hook_never_confirmed(client, users):
+    """Bridge without a strategy-EA hook: the command ends FAILED ea_no_ack, never CONFIRMED."""
+    u, a, tok = setup(client, users)
+    st = SimState(LOGIN, SERVER, ea_state=None, hook_active=None)
+    cid = req(client, u, a["id"], "PAUSE").json()["data"]["id"]
+    assert process_commands(client, tok, st) == [(cid, "failed_ea_no_ack")]
+    row = db_exec("select status::text, error_code, confirmed_state from ea_commands where id=%s", cid)[0]
+    assert row == ("FAILED", "ea_no_ack", None)
+    hist = client.get(f"/api/v1/broker-accounts/{a['id']}/commands", headers=u["h"]).json()["data"]
+    assert [c["status"] for c in hist] == ["FAILED"]

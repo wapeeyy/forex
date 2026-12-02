@@ -64,7 +64,7 @@ export function CommandHistory({ commands }: { commands: EaCommand[] }) {
           <li key={c.id} className="flex flex-wrap items-start justify-between gap-2 px-4 py-3" data-command-status={c.status}>
             <div className="min-w-0">
               <p className="text-sm font-medium">#{c.seq} {c.type.replace("_", " ")} {c.requested_by !== "user" && <span className="text-xs text-subtle">· by {c.requested_by.replace("_", " ")}</span>}</p>
-              <p className="num mt-0.5 text-[11px] text-subtle">{new Date(c.requested_at).toISOString().slice(11, 19)} UTC{c.confirmed_state ? ` · terminal: ${c.confirmed_state}` : ""}{c.error_code ? ` · ${c.error_code}` : ""}</p>
+              <p className="num mt-0.5 text-[11px] text-subtle">{new Date(c.requested_at).toISOString().slice(11, 19)} UTC{c.confirmed_state ? ` · EA: ${c.confirmed_state}` : ""}{c.error_code ? ` · ${c.error_code === "ea_no_ack" ? "EA did not apply it (hook missing or EA stopped)" : c.error_code}` : ""}</p>
             </div>
             <Badge variant={s.tone}>{s.label}</Badge>
           </li>

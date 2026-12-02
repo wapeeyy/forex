@@ -170,7 +170,8 @@ async def _run_risk_engine(db: Rest, account_id: str, prefix: str, ip: str | Non
 _AGENT_ERR = {"invalid_token": (401, "Invalid or revoked agent token"), "account_disabled": (403, "Account disabled"),
               "not_found": (404, "Command not found for this account"), "already_final": (409, "Command already finished"),
               "expired": (409, "Command expired — do not execute"), "invalid_transition": (409, "Invalid state transition"),
-              "confirmation_requires_state": (422, "CONFIRMED requires the terminal-reported state")}
+              "confirmation_requires_state": (422, "CONFIRMED requires the terminal-reported state"),
+              "ea_ack_required": (409, "CONFIRMED requires the strategy EA acknowledgement (ea_ack=<seq>)")}
 
 
 def _agent_fail(res: dict):

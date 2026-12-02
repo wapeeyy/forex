@@ -1,26 +1,27 @@
-# Strategy-EA hook — PROPOSAL, NOT APPLIED
+# Strategy-EA hook (v2)
 
-**Status: waiting for owner approval. `ea/WallStreet_SuperScalp_v1.6.mq5` has not been changed.**
+- Hook: `ApexEaHook.mqh` → salin ke `MQL5\Include\Apex\ApexEaHook.mqh`.
+- EA sedia ada: patch menunggu kelulusan dalam `ea/patches/` (lihat `ea/patches/README.md`).
+- EA baru: guna `ea/templates/ApexEA_Template.mq5` (lihat `ea/templates/README.md`).
 
-Without this hook, APEX commands only set flags inside the terminal; the strategy EA does not read them, and APEX keeps
-the EA state as **UNKNOWN** (the UI says "hook: not installed").
+## Aliran arahan (PAUSE / SAFE_STOP / RESUME)
+1. App → API → `ea_commands` PENDING.
+2. `ApexBridgeControl` poll → ACKNOWLEDGED → tulis `REQ_MODE` + `REQ_SEQ` (PAUSE/SAFE_STOP juga `ENTRIES=0` serta-merta).
+3. Hook dalam EA (`ApexHookTick`) apply mode; SAFE_STOP: EA batal pending order sendiri.
+4. Panggilan hook seterusnya tulis `ACK_MODE` + `ACK_SEQ` (SAFE_STOP: hanya bila tiada pending order EA tinggal).
+5. Bridge nampak `ACK_SEQ` → CONFIRMED dengan `ea_ack=<seq>`. Tiada ack dalam `InpEaAckTimeoutSec` → FAILED `ea_no_ack`.
+6. Database menolak CONFIRMED tanpa `ea_ack=<seq>` yang sama (`ea_ack_required`, migration 20261202000010).
 
-## Proposed change (3 lines, entry gate only)
-```mql5
-#include "ApexEaHook.mqh"                 // 1. top of the file, after other includes
+## Fail-safe
+Hook sekat entri baru jika `BRIDGE_TS` (ditulis oleh bridge selepas heartbeat berjaya, hanya bila arahan ON) tiada
+atau lebih lama dari `InpApexStaleSec`. Posisi terbuka terus diurus oleh EA. Strategy Tester: kawalan dilangkau.
 
-void OnTimer() { ApexHookBeat(); ... }    // 2. first line of the existing OnTimer()
-
-// 3. at the start of the function that opens a NEW layer/basket (e.g. OpenScalpLayer), before any order:
-if(!ApexEntriesAllowed(lot)) { blockReason = "APEX: entries paused"; return false; }
-```
-
-## What it does NOT change
-Stop loss, take profit, trailing, basket management, recovery, schedule, daily/weekly limits, CLOSE logic — untouched.
-If the bridge/cloud is offline the flag simply keeps its last value (default: entries allowed), and the EA's own
-protections continue. PAUSE/SAFE_STOP therefore = "no new entries, protective management stays active".
-
-## Test plan before enabling (demo account only)
-1. Compile the modified EA; confirm the Strategy Tester results are identical with the flag never set.
-2. On demo: PAUSE → no new baskets open; existing basket still trails and closes normally.
-3. RESUME → entries resume. 4. Kill the bridge → EA keeps last mode; protections still active.
+## GlobalVariables (`APEX_<login>_*`)
+| Nama | Penulis | Maksud |
+|---|---|---|
+| REQ_MODE, REQ_SEQ | bridge | mode diminta (1 RUN, 2 PAUSE, 3 SAFE_STOP) |
+| ENTRIES | bridge (0 pada henti) / hook | entri dibenarkan |
+| BRIDGE_TS | bridge | masa terakhir sambungan APEX berjaya |
+| MODE, EA_STATE, HOOK_TS | hook | mode yang diapply + heartbeat hook |
+| ACK_MODE, ACK_SEQ | hook | pengesahan EA |
+| RISK_* | bridge | had risiko tempatan (Phase 7) |

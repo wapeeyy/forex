@@ -12,19 +12,20 @@ const cmd = (status: EaCommand["status"], o: Partial<EaCommand> = {}): EaCommand
   acknowledged_at: null, completed_at: null, confirmed_state: null, result_message: null, error_code: null, ...o });
 
 describe("command status wording", () => {
-  it("only CONFIRMED says confirmed by terminal", () => {
-    const confirmed = Object.entries(COMMAND_STATUS).filter(([, v]) => /Confirmed by terminal/.test(v.label)).map(([k]) => k);
+  it("only CONFIRMED says confirmed by EA", () => {
+    const confirmed = Object.entries(COMMAND_STATUS).filter(([, v]) => /Confirmed/.test(v.label)).map(([k]) => k);
     expect(confirmed).toEqual(["CONFIRMED"]);
     expect(COMMAND_STATUS.PENDING.label).toMatch(/Requested/);
     expect(COMMAND_STATUS.ACKNOWLEDGED.label).toMatch(/Received/);
   });
   it("history shows requested / received / confirmed distinctly", () => {
-    render(<CommandHistory commands={[cmd("PENDING"), cmd("ACKNOWLEDGED", { id: "b", seq: 2 }), cmd("CONFIRMED", { id: "c", seq: 3, confirmed_state: "entries=off" }), cmd("EXPIRED", { id: "d", seq: 4 })]} />);
+    render(<CommandHistory commands={[cmd("PENDING"), cmd("ACKNOWLEDGED", { id: "b", seq: 2 }), cmd("CONFIRMED", { id: "c", seq: 3, confirmed_state: "ea_ack=3;mode=2;entries=off" }), cmd("FAILED", { id: "e", seq: 5, error_code: "ea_no_ack" }), cmd("EXPIRED", { id: "d", seq: 4 })]} />);
     expect(screen.getByText("Requested — waiting for terminal")).toBeInTheDocument();
-    expect(screen.getByText("Received by terminal")).toBeInTheDocument();
-    expect(screen.getByText("Confirmed by terminal")).toBeInTheDocument();
+    expect(screen.getByText("Received by terminal — waiting for EA")).toBeInTheDocument();
+    expect(screen.getByText("Confirmed by EA")).toBeInTheDocument();
     expect(screen.getByText("Expired — not executed")).toBeInTheDocument();
-    expect(screen.getByText(/terminal: entries=off/)).toBeInTheDocument();
+    expect(screen.getByText(/EA: ea_ack=3;mode=2;entries=off/)).toBeInTheDocument();
+    expect(screen.getByText(/EA did not apply it/)).toBeInTheDocument();
   });
 });
 

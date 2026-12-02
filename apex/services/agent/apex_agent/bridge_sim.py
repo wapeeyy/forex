@@ -74,7 +74,7 @@ EFFECT = {"START": (True, "RUNNING"), "RESUME": (True, "RUNNING"), "PAUSE": (Fal
 
 def process_commands(client: httpx.Client, token: str, st: SimState, now_epoch: float | None = None,
                      crash_after_ack: bool = False) -> list[tuple[str, str]]:
-    """Poll → (skip expired) → ACKNOWLEDGED → apply flag → CONFIRMED with read-back state.
+    """Poll → (skip expired) → ACKNOWLEDGED → EA hook applies → CONFIRMED with ea_ack=<seq> (no hook → FAILED ea_no_ack).
     Mirrors ApexCommands.mqh. Returns [(command_id, outcome)]."""
     h = {"Authorization": f"Agent {token}"}
     r = client.get("/v1/agent/commands", params={"after_seq": st.last_cmd_seq}, headers=h)
@@ -94,8 +94,13 @@ def process_commands(client: httpx.Client, token: str, st: SimState, now_epoch: 
             client.post(f"/v1/agent/commands/{c['id']}/ack", headers=h, json={
                 "status": "FAILED", "error_code": "not_supported", "message": "This bridge build cannot change positions"})
             out.append((c["id"], "failed_not_supported")); continue
-        st.entries_allowed, st.ea_state = EFFECT[c["type"]]
-        readback = f"entries={'on' if st.entries_allowed else 'off'};ea={st.ea_state};hook={'yes' if st.hook_active else 'no'}"
+        if not st.hook_active:     # no strategy-EA hook → nobody applies it → never CONFIRMED (mirrors ea_no_ack timeout)
+            client.post(f"/v1/agent/commands/{c['id']}/ack", headers=h, json={
+                "status": "FAILED", "error_code": "ea_no_ack", "message": "The strategy EA did not apply the command"})
+            out.append((c["id"], "failed_ea_no_ack")); continue
+        st.entries_allowed, st.ea_state = EFFECT[c["type"]]          # the hook applied it and wrote ACK_SEQ
+        mode = {"RUNNING": 1, "PAUSED": 2, "STOPPED": 3}[st.ea_state]
+        readback = f"ea_ack={c['seq']};mode={mode};entries={'on' if st.entries_allowed else 'off'}"
         cf = client.post(f"/v1/agent/commands/{c['id']}/ack", headers=h, json={"status": "CONFIRMED", "confirmed_state": readback})
         out.append((c["id"], "confirmed" if cf.status_code == 200 else f"confirm_rejected:{cf.status_code}"))
     return out
@@ -112,14 +117,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--interval", type=float, default=5); ap.add_argument("--count", type=int, default=0, help="0 = forever")
     ap.add_argument("--ea-state", choices=["RUNNING", "PAUSED", "STOPPED", "ERROR"], default=None)
     ap.add_argument("--broker-down", action="store_true")
-    ap.add_argument("--commands", action="store_true", help="also poll and process non-trading commands (simulated hook)")
+    ap.add_argument("--commands", action="store_true", help="also poll and process non-trading commands")
+    ap.add_argument("--hook", action="store_true", help="simulate a strategy EA with ApexEaHook (acks commands); without it commands end FAILED ea_no_ack")
     ap.add_argument("--state-file", default=".bridge_sim_seq.json", help="persists seq so restarts don't replay")
     a = ap.parse_args(argv)
     sf = Path(a.state_file)
     saved = json.loads(sf.read_text()) if sf.exists() else {}
     seq = saved.get("seq", 0)
     st = SimState(a.login, a.server, seq=seq, ea_state=a.ea_state, broker_connected=not a.broker_down,
-                  hook_active=True if a.commands else None, entries_allowed=True if a.commands else None,
+                  hook_active=True if a.hook else None, entries_allowed=True if a.hook else None,
                   last_cmd_seq=saved.get("last_cmd_seq", 0))
     with httpx.Client(base_url=a.url, timeout=5) as c:
         n = 0
