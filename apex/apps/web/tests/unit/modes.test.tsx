@@ -81,13 +81,16 @@ describe("mode UIs", () => {
     expect(screen.getByText("1 : 3")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Place BUY/ })).toBeDisabled();
   });
-  it("indicator workbench is labelled demo and blocks invalid settings", () => {
-    render(<IndicatorWorkbench />);
-    expect(screen.getAllByText(/Demo data — not live/).length).toBeGreaterThan(0);
+  it("indicator workbench shows live terminal candles (never demo) and blocks invalid settings", () => {
+    const candles = Array.from({ length: 60 }, (_, i) => ({ t: 1_800_000_000_000 + i * 900_000, o: 2000 + i, h: 2003 + i, l: 1998 + i, c: 2001 + i }));
+    render(<IndicatorWorkbench candles={candles} symbol="XAUUSD" timeframe="M15" updatedLabel="updated 5s ago" digits={2} />);
+    expect(screen.getByText(/Live from your MT5 terminal · updated 5s ago/)).toBeInTheDocument();
+    expect(screen.queryByText(/Demo data/)).toBeNull();
+    expect(screen.getByText(/XAUUSD · M15/)).toBeInTheDocument();
+    expect(screen.getByText("Up")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("EMA fast"), { target: { value: "80" } });
     expect(screen.getByText("Slow EMA must be longer than fast EMA")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Apply to chart" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Create price alert/ })).toBeDisabled();
   });
   it("EA config form validates locally and cannot save", () => {
     render(<EaConfigForm />);

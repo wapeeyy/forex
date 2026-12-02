@@ -21,7 +21,7 @@ const modes = [
     name: "INDICATOR",
     icon: LineChart,
     lead: "Signals with a clear source.",
-    body: "Charts with RSI, EMA, MACD, support and resistance, trend context and alerts — with simulated data always labelled as such.",
+    body: "Live charts from your own MT5 terminal with RSI, EMA, MACD, support and resistance, trend context and price alerts.",
     points: ["RSI · EMA · MACD", "Support & resistance", "Price alerts"],
   },
   {

@@ -1,12 +1,10 @@
 "use client";
-import { useMemo, useState } from "react";
-import { DemoLabel } from "@/components/site/demo-label";
+import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DEFAULT_SETTINGS, demoCandles, ema, macd, pivotLevels, rsi, trend, validateIndicatorSettings, type IndicatorSettings } from "@/lib/indicators";
-import { NotAvailableButton } from "./not-available";
+import { DEFAULT_SETTINGS, ema, macd, pivotLevels, rsi, trend, validateIndicatorSettings, type IndicatorSettings } from "@/lib/indicators";
 
 const W = 720, H = 260, PAD = 8;
 
@@ -19,8 +17,12 @@ const FIELDS: [keyof IndicatorSettings, string][] = [
   ["rsiOversold", "RSI oversold"], ["macdFast", "MACD fast"], ["macdSlow", "MACD slow"], ["macdSignal", "MACD signal"],
 ];
 
-export function IndicatorWorkbench() {
-  const candles = useMemo(() => demoCandles(), []);
+export interface WorkbenchCandle { t: number; o: number; h: number; l: number; c: number }
+
+/** Live candles from the customer's own MT5 terminal (never demo data). */
+export function IndicatorWorkbench({ candles, symbol, timeframe, updatedLabel, digits }: {
+  candles: WorkbenchCandle[]; symbol: string; timeframe: string; updatedLabel: string; digits: number;
+}) {
   const [draft, setDraft] = useState<Record<string, string>>(Object.fromEntries(Object.entries(DEFAULT_SETTINGS).map(([k, v]) => [k, String(v)])));
   const [applied, setApplied] = useState<IndicatorSettings>(DEFAULT_SETTINGS);
   const parsed = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim() === "" ? Number.NaN : Number(v)])) as unknown as IndicatorSettings;
@@ -47,11 +49,11 @@ export function IndicatorWorkbench() {
     <div className="grid gap-6">
       <section className="overflow-hidden rounded-xl border border-border" data-chart>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
-          <p className="text-sm font-medium">XAUUSD · M5 <span className="text-subtle">· {candles.length} bars</span></p>
-          <DemoLabel text="Demo data — not live" />
+          <p className="text-sm font-medium">{symbol} · {timeframe} <span className="text-subtle">· {candles.length} bars</span></p>
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted" data-source="terminal"><span className="size-1.5 rounded-full bg-positive" aria-hidden />Live from your MT5 terminal · {updatedLabel}</span>
         </div>
         <div className="px-1 pt-3">
-          <svg viewBox={`0 0 ${W} ${H}`} className="h-56 w-full sm:h-72" role="img" aria-label="Demo price chart with EMA and support/resistance">
+          <svg viewBox={`0 0 ${W} ${H}`} className="h-56 w-full sm:h-72" role="img" aria-label={`${symbol} ${timeframe} price chart with EMA and support/resistance`}>
             {lv.resistance.map((v, i) => <line key={`r${i}`} x1={0} x2={W} y1={y(v)} y2={y(v)} stroke="var(--negative)" strokeOpacity=".35" strokeDasharray="4 6" />)}
             {lv.support.map((v, i) => <line key={`s${i}`} x1={0} x2={W} y1={y(v)} y2={y(v)} stroke="var(--positive)" strokeOpacity=".35" strokeDasharray="4 6" />)}
             {candles.map((c, i) => {
@@ -89,15 +91,15 @@ export function IndicatorWorkbench() {
         {[
           ["Trend (EMA)", tr === "UP" ? "Up" : tr === "DOWN" ? "Down" : "Flat"],
           ["RSI", lastRsi == null ? "—" : `${lastRsi.toFixed(1)}${lastRsi >= applied.rsiOverbought ? " · overbought" : lastRsi <= applied.rsiOversold ? " · oversold" : ""}`],
-          ["Resistance", lv.resistance.length ? lv.resistance.map((v) => v.toFixed(2)).join(" · ") : "—"],
-          ["Support", lv.support.length ? lv.support.map((v) => v.toFixed(2)).join(" · ") : "—"],
+          ["Resistance", lv.resistance.length ? lv.resistance.map((v) => v.toFixed(digits)).join(" · ") : "—"],
+          ["Support", lv.support.length ? lv.support.map((v) => v.toFixed(digits)).join(" · ") : "—"],
         ].map(([k, v]) => <div key={k} className="bg-background p-4"><p className="text-[11px] uppercase tracking-[0.14em] text-subtle">{k}</p><p className="num mt-1.5 text-sm" data-summary={k}>{v}</p></div>)}
-        <p className="col-span-2 bg-background px-4 pb-3 text-[11px] text-subtle lg:col-span-4">Calculated from demo candles. Not a signal, not live, not advice.</p>
+        <p className="col-span-2 bg-background px-4 pb-3 text-[11px] text-subtle lg:col-span-4">Calculated from your terminal&apos;s candles. Not a trading signal and not advice.</p>
       </section>
 
       <section className="rounded-xl border border-border p-5 sm:p-7">
         <h2 className="text-base font-semibold tracking-tight">Indicator settings</h2>
-        <p className="mb-6 mt-1 text-sm text-muted">Changes apply to the demo chart on this device only.</p>
+        <p className="mb-6 mt-1 text-sm text-muted">Changes apply to this chart on this device only.</p>
         <form noValidate onSubmit={(e) => { e.preventDefault(); if (!Object.keys(errors).length) setApplied(parsed); }} className="grid gap-5">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             {FIELDS.map(([k, label]) => (
@@ -111,8 +113,6 @@ export function IndicatorWorkbench() {
           {Object.keys(errors).length > 0 && <Alert tone="error">Fix the highlighted settings to apply them.</Alert>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={Object.keys(errors).length > 0}>Apply to chart</Button>
-            <NotAvailableButton variant="outline">Create price alert</NotAvailableButton>
-            <NotAvailableButton variant="outline">Use live prices</NotAvailableButton>
           </div>
         </form>
       </section>

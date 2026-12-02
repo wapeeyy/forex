@@ -27,6 +27,7 @@ input string InpAgentToken   = "";      // Bridge token from APEX > Trading acco
 input int    InpIntervalSec  = 5;       // Heartbeat interval (seconds, min 3)
 input long   InpMagicFilter  = 0;       // Report only positions with this magic number (0 = all positions)
 input int    InpTimeoutMs    = 4000;    // WebRequest timeout (ms)
+input string InpChartSymbols = "";      // INDICATOR: symbols to send candles for, comma separated (empty = this chart)
 
 #define APEX_BRIDGE_VERSION "ro-1.0"
 #include "ApexBridgeCommon.mqh"
@@ -46,6 +47,7 @@ int OnInit()
      }
    g_seqGV = "APEXB_" + IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + "_SEQ";
    if(GlobalVariableCheck(g_seqGV)) g_seq = (long)GlobalVariableGet(g_seqGV);
+   InitCandles();
    EventSetTimer(MathMax(3, InpIntervalSec));
    Print("APEX Bridge ", APEX_BRIDGE_VERSION, " started (read-only). Login ", AccountInfoInteger(ACCOUNT_LOGIN));
    return INIT_SUCCEEDED;
@@ -59,5 +61,6 @@ void OnDeinit(const int reason)
 void OnTimer()
   {
    SendHeartbeat();
+   SendCandlesTick();
   }
 //+------------------------------------------------------------------+

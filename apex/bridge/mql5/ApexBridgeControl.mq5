@@ -17,6 +17,7 @@ input string InpAgentToken   = "";      // Bridge token (apxb_...). Keep private
 input int    InpIntervalSec  = 5;       // Heartbeat + command poll interval (seconds, min 3)
 input long   InpMagicFilter  = 0;       // Report only positions with this magic (0 = all)
 input int    InpTimeoutMs    = 4000;    // WebRequest timeout (ms)
+input string InpChartSymbols = "";      // INDICATOR: symbols to send candles for, comma separated (empty = this chart)
 input bool   InpEnableCommands = false; // Process APEX commands (off by default)
 input bool   InpSyncRiskLimits = true;  // Copy APEX risk ceilings into the terminal for the EA hook
 input int    InpEaAckTimeoutSec = 30;  // Wait this long for the strategy EA to apply a command (then FAILED ea_no_ack)
@@ -34,6 +35,7 @@ int OnInit()
    if(GlobalVariableCheck(g_seqGV)) g_seq = (long)GlobalVariableGet(g_seqGV);
    g_reportHook = true;
    g_commandsOn = InpEnableCommands;   // without commands APEX cannot stop the EA → hook keeps entries blocked
+   InitCandles();
    EventSetTimer(MathMax(3, InpIntervalSec));
    Print("APEX Bridge ", APEX_BRIDGE_VERSION, " started. Commands ", InpEnableCommands ? "ON (non-trading flags only)" : "OFF");
    return INIT_SUCCEEDED;
@@ -46,4 +48,5 @@ void OnTimer()
    if(InpEnableCommands) ProcessCommands();
    if(InpSyncRiskLimits) SyncRiskLimits();
    SendHeartbeat();
+   SendCandlesTick();
   }

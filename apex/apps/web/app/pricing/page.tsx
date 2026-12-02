@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Pricing", description: "APEX Starter
 /** `soon` items are shown with a "Coming soon" label — never sold as available. */
 const included: { label: string; soon?: boolean }[] = [
   { label: "AUTO mode — EA control (PAUSE, SAFE_STOP, RESUME)" },
-  { label: "INDICATOR mode — live market data & alerts", soon: true },
+  { label: "INDICATOR mode — live charts from your terminal & price alerts" },
   { label: "MANUAL mode — order execution", soon: true },
   { label: "Up to 3 base EAs" },
   { label: "EA control with confirmed state" },

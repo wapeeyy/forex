@@ -110,6 +110,26 @@ def send(client: httpx.Client, token: str, payload: dict) -> httpx.Response:
     return client.post("/v1/agent/heartbeat", json=payload, headers={"Authorization": f"Agent {token}"})
 
 
+def sim_candles(symbol: str, tf: str, n: int = 120, seed: int = 11, end: int | None = None, start_price: float = 2650.0) -> list[dict]:
+    """Deterministic SIMULATED bars (random walk) for tests — what a real bridge sends via CopyRates."""
+    step = {"M5": 300, "M15": 900, "H1": 3600, "H4": 14400}[tf]
+    end = end or int(time.time()) // step * step
+    rng, p, out = random.Random(f"{seed}{symbol}{tf}"), start_price, []
+    for i in range(n):
+        o = p; c = max(0.01, o + rng.uniform(-3, 3)); h = max(o, c) + rng.uniform(0, 1.5); lo = min(o, c) - rng.uniform(0, 1.5)
+        out.append({"t": end - (n - 1 - i) * step, "o": round(o, 2), "h": round(h, 2), "l": round(lo, 2), "c": round(c, 2), "v": rng.randint(50, 500)})
+        p = c
+    return out
+
+
+def send_candles(c: httpx.Client, token: str, symbols: list[str]) -> None:
+    for sym in symbols:
+        for tf in ("M5", "M15", "H1", "H4"):
+            r = c.post("/v1/agent/candles", json={"symbol": sym, "timeframe": tf, "bars": sim_candles(sym, tf)},
+                       headers={"Authorization": f"Agent {token}"})
+            print(f"[sim] candles {sym} {tf} → {r.status_code}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--url", required=True); ap.add_argument("--token", required=True)
@@ -119,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--broker-down", action="store_true")
     ap.add_argument("--commands", action="store_true", help="also poll and process non-trading commands")
     ap.add_argument("--hook", action="store_true", help="simulate a strategy EA with ApexEaHook (acks commands); without it commands end FAILED ea_no_ack")
+    ap.add_argument("--candles", default="", help="comma-separated symbols: also send SIMULATED candles (INDICATOR)")
     ap.add_argument("--state-file", default=".bridge_sim_seq.json", help="persists seq so restarts don't replay")
     a = ap.parse_args(argv)
     sf = Path(a.state_file)
@@ -129,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
                   last_cmd_seq=saved.get("last_cmd_seq", 0))
     with httpx.Client(base_url=a.url, timeout=5) as c:
         n = 0
+        if a.candles:
+            send_candles(c, a.token, [x for x in a.candles.split(",") if x])
         while True:
             if a.commands:
                 for cid, outcome in process_commands(c, a.token, st):

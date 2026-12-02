@@ -116,7 +116,16 @@ try {
   await noOverflow(page, "P4 iPhone AUTO");
 
   await page.goto(`${BASE}/app/indicator`); await settle(page);
-  check(await page.getByText("Demo data — not live").first().isVisible(), "P4 INDICATOR demo labelled");
+  check(await page.getByText(/No prices from/).isVisible(), "P4 INDICATOR: empty state until the terminal sends candles");
+  sim(token, "--candles", "XAUUSD,EURUSD");
+  await page.reload(); await settle(page);
+  check(await page.getByText(/Live from your MT5 terminal · updated/).isVisible() && await page.getByText(/Demo data/).count() === 0, "P4 INDICATOR live candles from terminal (no demo)");
+  await page.getByRole("link", { name: "H1", exact: true }).click(); await page.waitForURL(/tf=H1/); await settle(page);
+  check(await page.getByText(/EURUSD · H1/).isVisible(), "P4 INDICATOR timeframe switch (symbols sorted, EURUSD first)");
+  await page.fill("#price", "1"); await page.selectOption("#direction", "BELOW");
+  await page.getByRole("button", { name: "Create price alert" }).click();
+  await page.getByText(/Alert set: EURUSD at or below 1/).waitFor();
+  check(await page.locator("[data-alert=active]").count() === 1, "P4 INDICATOR price alert created");
   await page.fill("#i-emaFast", "80");
   check(await page.getByText("Slow EMA must be longer than fast EMA").isVisible(), "P4 INDICATOR settings validation");
   await shot(page, "p4-iphone-indicator", true);

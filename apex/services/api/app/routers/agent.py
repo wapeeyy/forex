@@ -171,7 +171,8 @@ _AGENT_ERR = {"invalid_token": (401, "Invalid or revoked agent token"), "account
               "not_found": (404, "Command not found for this account"), "already_final": (409, "Command already finished"),
               "expired": (409, "Command expired — do not execute"), "invalid_transition": (409, "Invalid state transition"),
               "confirmation_requires_state": (422, "CONFIRMED requires the terminal-reported state"),
-              "ea_ack_required": (409, "CONFIRMED requires the strategy EA acknowledgement (ea_ack=<seq>)")}
+              "ea_ack_required": (409, "CONFIRMED requires the strategy EA acknowledgement (ea_ack=<seq>)"),
+              "bad_payload": (422, "Too many bars or malformed payload")}
 
 
 def _agent_fail(res: dict):
@@ -240,3 +241,35 @@ async def ea_license(ea: str = Query(pattern=r"^[A-Z0-9_]{3,40}$"), format: Lite
         return PlainTextResponse(f"LIC|{ea}|{int(bool(res['allowed']))}|{int(bool(res['enforced']))}|{vu}|{res.get('reason') or ''}\n")
     return {"data": {k: res.get(k) for k in ("allowed", "enforced", "reason", "valid_until")}}
 
+
+
+class Bar(_M):
+    t: int = Field(ge=946_684_800, le=4_102_444_800)      # bar open time, epoch seconds (UTC)
+    o: float = Field(gt=0, le=1e9)
+    h: float = Field(gt=0, le=1e9)
+    l: float = Field(gt=0, le=1e9)
+    c: float = Field(gt=0, le=1e9)
+    v: int = Field(default=0, ge=0, le=10**12)
+
+
+class Candles(_M):
+    symbol: str = Field(pattern=r"^[A-Za-z0-9._#+-]{1,32}$")
+    timeframe: Literal["M5", "M15", "H1", "H4"]
+    bars: list[Bar] = Field(min_length=1, max_length=500)
+
+
+@router.post("/candles")
+async def candles(body: Candles, request: Request, authorization: str | None = Header(default=None)):
+    """INDICATOR market data from the customer's own terminal. Data only — cannot touch orders or positions."""
+    token = _token_from(authorization)
+    bad = next((b for b in body.bars if not (b.l <= min(b.o, b.c) and max(b.o, b.c) <= b.h)), None)
+    if bad:
+        raise ApiError(422, "bad_bar", f"Bar {bad.t}: open/close must lie between low and high")
+    db = Rest.service()
+    res = await db.rpc("bridge_ingest_candles", {"_token_hash": _hash(token), "_symbol": body.symbol,
+                                                 "_timeframe": body.timeframe, "_bars": [b.model_dump() for b in body.bars]})
+    if not res.get("ok"):
+        ip = request.client.host if request.client else None
+        await _log(db, None, token[:12], res.get("code", "rejected"), "candles rejected", ip)
+        _agent_fail(res)
+    return {"data": {"ok": True, "stored": res.get("stored", 0)}}

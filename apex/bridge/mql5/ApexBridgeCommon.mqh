@@ -2,7 +2,8 @@
 //|                                          ApexBridgeCommon.mqh     |
 //|  Shared telemetry for the APEX Bridge EAs. NO trading functions. |
 //|  Requires before #include: InpApiUrl, InpAgentToken,             |
-//|  InpMagicFilter, InpTimeoutMs and APEX_BRIDGE_VERSION.           |
+//|  InpMagicFilter, InpTimeoutMs, InpChartSymbols and               |
+//|  APEX_BRIDGE_VERSION.                                             |
 //+------------------------------------------------------------------+
 
 long   g_seq        = 0;
@@ -183,3 +184,66 @@ void SendHeartbeat()
    LogThrottled("HTTP " + IntegerToString(code) + ": " + StringSubstr(resp, 0, 200));
   }
 
+
+//--- INDICATOR market data: candles from this terminal (data only, no trading) -------------
+// Round-robin: one (symbol, timeframe) series per timer tick, so a slow request never blocks the heartbeat for long.
+// First send of a series = last 300 bars; afterwards the last 3 (the forming bar keeps updating).
+string          g_cSyms[];
+ENUM_TIMEFRAMES g_cTfs[4]  = {PERIOD_M5, PERIOD_M15, PERIOD_H1, PERIOD_H4};
+string          g_cTfName[4] = {"M5", "M15", "H1", "H4"};
+bool            g_cPrimed[];
+int             g_cNext = 0;
+
+void InitCandles()
+  {
+   string list = InpChartSymbols;
+   StringReplace(list, " ", "");
+   if(list == "") list = _Symbol;
+   string parts[];
+   int n = StringSplit(list, ',', parts);
+   ArrayResize(g_cSyms, 0);
+   for(int i = 0; i < n && ArraySize(g_cSyms) < 8; i++)
+     {
+      if(parts[i] == "") continue;
+      if(!SymbolSelect(parts[i], true)) { Print("APEX Bridge: symbol not found for INDICATOR: ", parts[i]); continue; }
+      int k = ArraySize(g_cSyms); ArrayResize(g_cSyms, k + 1); g_cSyms[k] = parts[i];
+     }
+   ArrayResize(g_cPrimed, ArraySize(g_cSyms) * 4);
+   ArrayInitialize(g_cPrimed, false);
+   g_cNext = 0;
+  }
+
+void SendCandlesTick()
+  {
+   int total = ArraySize(g_cSyms) * 4;
+   if(total == 0) return;
+   int idx = g_cNext % total;
+   g_cNext = (g_cNext + 1) % total;
+   string sym = g_cSyms[idx / 4];
+   int tfi = idx % 4;
+   MqlRates r[];
+   ArraySetAsSeries(r, false);
+   int want = g_cPrimed[idx] ? 3 : 300;
+   int got = CopyRates(sym, g_cTfs[tfi], 0, want, r);
+   if(got <= 0) return;   // history still loading; try next round
+   int dg = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
+   string body = "{\"symbol\":" + JStr(sym) + ",\"timeframe\":\"" + g_cTfName[tfi] + "\",\"bars\":[";
+   for(int i = 0; i < got; i++)
+     {
+      if(i > 0) body += ",";
+      body += "{\"t\":" + IntegerToString((long)r[i].time) + ",\"o\":" + JNum(r[i].open, dg) + ",\"h\":" + JNum(r[i].high, dg) +
+              ",\"l\":" + JNum(r[i].low, dg) + ",\"c\":" + JNum(r[i].close, dg) + ",\"v\":" + IntegerToString((long)r[i].tick_volume) + "}";
+     }
+   body += "]}";
+   string url = InpApiUrl;
+   if(StringLen(url) > 0 && StringGetCharacter(url, StringLen(url) - 1) == '/') url = StringSubstr(url, 0, StringLen(url) - 1);
+   char data[];
+   int n = StringToCharArray(body, data, 0, WHOLE_ARRAY, CP_UTF8);
+   if(n > 0) ArrayResize(data, n - 1);
+   char result[];
+   string respHeaders;
+   string headers = "Content-Type: application/json\r\nAuthorization: Agent " + InpAgentToken + "\r\n";
+   int code = WebRequest("POST", url + "/v1/agent/candles", headers, InpTimeoutMs, data, result, respHeaders);
+   if(code == 200) { g_cPrimed[idx] = true; return; }
+   if(code != -1) LogThrottled("candles HTTP " + IntegerToString(code) + ": " + StringSubstr(CharArrayToString(result, 0, WHOLE_ARRAY, CP_UTF8), 0, 160));
+  }

@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Features", description: "AUTO, INDIC
 type Group = { name: string; phase: number; items: string[]; soon?: string };
 const groups: Group[] = [
   { name: "AUTO terminal", phase: 4, items: ["Connect MT5 accounts", "Balance, equity, margin, free margin", "Floating P/L & open positions", "Start · pause · resume · stop", "EA parameters", "Win rate, drawdown, SL/TP statistics", "Daily P/L & history"] },
-  { name: "INDICATOR terminal", phase: 4, soon: "Demo data only — live data & alerts coming soon", items: ["Trading charts", "RSI · EMA · MACD", "Support & resistance", "Trend information", "Signal notifications", "Price alerts", "Indicator configuration"] },
+  { name: "INDICATOR terminal", phase: 4, items: ["Live charts from your MT5 terminal", "RSI · EMA · MACD", "Support & resistance", "Trend information", "Price alerts with notifications", "Indicator configuration"] },
   { name: "MANUAL terminal", phase: 4, soon: "Layout only — order execution coming soon", items: ["Buy / sell ticket", "Lot size, SL, TP", "Close & partial close", "Modify SL / TP", "Breakeven", "Risk / reward display", "Position history"] },
   { name: "Risk engine", phase: 7, items: ["Risk per trade", "Max daily loss", "Max open positions", "Max drawdown", "Max lot & exposure", "Max EA instances", "Every change logged"] },
   { name: "Notifications", phase: 6, items: ["EA started · paused · stopped", "Position opened · closed", "SL / TP triggered", "Daily loss limit reached", "Broker / MT5 / worker disconnected", "Subscription expiring"] },

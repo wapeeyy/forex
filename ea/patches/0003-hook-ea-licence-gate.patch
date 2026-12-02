@@ -2,12 +2,13 @@ diff --git a/apex/bridge/mql5/ApexBridgeControl.mq5 b/apex/bridge/mql5/ApexBridg
 index 56f2f74..1bfb6ce 100644
 --- a/apex/bridge/mql5/ApexBridgeControl.mq5
 +++ b/apex/bridge/mql5/ApexBridgeControl.mq5
-@@ -45,5 +45,6 @@ void OnTimer()
+@@ -47,6 +47,7 @@ void OnTimer()
    {
     if(InpEnableCommands) ProcessCommands();
     if(InpSyncRiskLimits) SyncRiskLimits();
 +   SyncLicences();
     SendHeartbeat();
+    SendCandlesTick();
    }
 diff --git a/apex/bridge/mql5/ApexCommands.mqh b/apex/bridge/mql5/ApexCommands.mqh
 index 75cd4bc..38b8b4e 100644
