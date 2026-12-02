@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { siteUrl, supabaseEnv } from "@/lib/supabase/env";
 import { hasErrors, safeNext, validateEmail, validateLogin, validateNewPassword, validateRegister } from "@/lib/validation";
-import { checkInvite } from "@/lib/beta";
+import { checkInvite, INVITE_REJECTED, inviteOnly } from "@/lib/beta";
 import type { FormState } from "./state";
 
 const NOT_CONFIGURED: FormState = { error: "Authentication is not configured on this deployment yet." };
@@ -47,10 +47,12 @@ export async function signUpAction(_: FormState, fd: FormData): Promise<FormStat
   const { error } = await supabase.auth.signUp({
     email: input.email,
     password: input.password,
-    options: { data: { full_name: input.fullName.trim() }, emailRedirectTo: `${siteUrl()}/auth/callback?next=/app/dashboard`, captchaToken: cap.token },
+    options: { data: { full_name: input.fullName.trim(), ...(inviteOnly() ? { invite_code: str(fd, "invite").trim() } : {}) }, emailRedirectTo: `${siteUrl()}/auth/callback?next=/app/dashboard`, captchaToken: cap.token },
   });
   // Existing addresses get the same response as new ones (no account enumeration).
   if (error && error.code !== "user_already_exists") {
+    // The DB invite gate rejects the insert → Auth reports a generic database error.
+    if (inviteOnly() && (error.code === "unexpected_failure" || error.status === 500)) return { fieldErrors: { invite: INVITE_REJECTED }, values };
     if (error.code === "weak_password") return { fieldErrors: { password: authMessage(error.code, error.message) }, values };
     return { error: authMessage(error.code, "We couldn't create your account. Please try again."), values };
   }

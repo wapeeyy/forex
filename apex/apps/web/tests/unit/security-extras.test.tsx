@@ -11,20 +11,12 @@ describe("beta invite flag", () => {
     expect(checkInvite("")).toBe("");
   });
 
-  it("requires a valid code when on", async () => {
+  it("requires a code when on (the database validates it)", async () => {
     vi.stubEnv("APEX_BETA_INVITE_ONLY", "true");
-    vi.stubEnv("APEX_BETA_INVITE_CODES", "alpha-2026, beta-7788");
     const { checkInvite } = await import("@/lib/beta");
     expect(checkInvite("")).toMatch(/invite-only/);
-    expect(checkInvite("wrong-code")).toMatch(/not valid/);
-    expect(checkInvite(" beta-7788 ")).toBe("");
-  });
-
-  it("fails closed when on with no codes", async () => {
-    vi.stubEnv("APEX_BETA_INVITE_ONLY", "true");
-    vi.stubEnv("APEX_BETA_INVITE_CODES", "");
-    const { checkInvite } = await import("@/lib/beta");
-    expect(checkInvite("anything")).toMatch(/not valid/);
+    expect(checkInvite("short")).toMatch(/not valid/);
+    expect(checkInvite(" BETA-2026-ABCDEF ")).toBe("");
   });
 });
 
