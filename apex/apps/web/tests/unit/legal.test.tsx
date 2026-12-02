@@ -44,9 +44,9 @@ describe("legal + public copy", () => {
     const mod = await import("@/app/pricing/page");
     const { container } = render(<mod.default />);
     const t = container.textContent ?? "";
-    for (const v of ["RM99", "RM159", "RM990", "RM1,590", "RM69"]) expect(t).toContain(v);
+    for (const v of ["RM49", "RM79", "RM490", "RM790", "RM40"]) expect(t).toContain(v);
     expect(t).toMatch(/Payments are not open yet/);
-    expect(t).not.toMatch(/IB Partner|To be announced/);
+    expect(t).not.toMatch(/IB Partner|To be announced|RM99|RM159|RM69/);
   });
 
   it("no stale Phase 2 copy; FAQ says broker passwords are never stored", () => {

@@ -6,5 +6,5 @@ export const faqs = [
   ["What does PAUSE do to open trades?", "PAUSE blocks new entries only. Existing positions continue to be managed by the EA's own protective logic (stop loss, trailing, basket management)."],
   ["Do you store my broker password?", "No. APEX never asks for, receives or stores your MT5 or broker password. Your terminal stays logged in on your own computer or VPS, and the APEX Bridge connects with a separate agent token that you can revoke at any time in the app."],
   ["What happens if the connection drops?", "The EA keeps running with its own local safety checks. APEX shows the account as DISCONNECTED or UNKNOWN — never RUNNING — until a fresh heartbeat arrives."],
-  ["How much does APEX cost?", "Starter is RM99/month (1 MT5 account, up to 3 base EAs). Plus is RM159/month (up to 3 MT5 accounts, priority support). Yearly plans cost 10 months for 12: RM990 and RM1,590. Extra EAs are an RM69 one-time add-on, usable while your subscription is active. Payments are not open during the private beta."],
+  ["How much does APEX cost?", "Starter is RM49/month (1 MT5 account, up to 3 base EAs). Plus is RM79/month (up to 3 MT5 accounts). Yearly plans cost 10 months for 12: RM490 and RM790. Extra EAs are an RM40 one-time add-on, usable while your subscription is active. Payments are not open during the private beta."],
 ] as const;

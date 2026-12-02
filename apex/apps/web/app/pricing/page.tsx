@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Container, PageHero, Section } from "@/components/site/section";
 
-export const metadata: Metadata = { title: "Pricing", description: "APEX Starter RM99/month and Plus RM159/month. Annual plans: pay 10 months, get 12." };
+export const metadata: Metadata = { title: "Pricing", description: "APEX Starter RM49/month and Plus RM79/month. Annual plans: pay 10 months, get 12." };
 
 /** `soon` items are shown with a "Coming soon" label — never sold as available. */
 const included: { label: string; soon?: boolean }[] = [
@@ -21,8 +21,8 @@ const included: { label: string; soon?: boolean }[] = [
 
 /** Prices approved by the owner (2026-12-02). Payments are not open yet — no card is charged. */
 const plans = [
-  { name: "Starter", monthly: "RM99", yearly: "RM990", accounts: "1 MT5 account", extra: null, tag: null },
-  { name: "Plus", monthly: "RM159", yearly: "RM1,590", accounts: "Up to 3 MT5 accounts", extra: "Priority support", tag: "Most flexible" },
+  { name: "Starter", monthly: "RM49", yearly: "RM490", accounts: "1 MT5 account", extra: null, tag: null },
+  { name: "Plus", monthly: "RM79", yearly: "RM790", accounts: "Up to 3 MT5 accounts", extra: null, tag: "Most flexible" },
 ];
 
 export default function PricingPage() {
@@ -70,7 +70,7 @@ export default function PricingPage() {
             <div className="flex items-center justify-between gap-4">
               <h2 className="text-lg font-semibold tracking-tight">Add-on EA</h2>
               <p className="text-2xl font-semibold tracking-tight">
-                RM69 <span className="text-sm font-normal text-subtle">one-time</span>
+                RM40 <span className="text-sm font-normal text-subtle">one-time</span>
               </p>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-muted">
