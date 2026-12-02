@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { AccountSnapshot, AccountView, ActivityItem } from "./types";
+import type { AccountSnapshot, AccountView, ActivityItem, EaCommand } from "./types";
 
 /**
  * Loads the signed-in user's trading accounts with their latest snapshot (RLS-scoped).
@@ -45,6 +45,7 @@ export function toSnapshot(r: any): AccountSnapshot {
     balance: n(r.balance), equity: n(r.equity), margin: n(r.margin), freeMargin: n(r.free_margin),
     marginLevel: nn(r.margin_level), dayPl: nn(r.day_pl),
     positions: Array.isArray(r.positions) ? r.positions : [],
+    hookActive: r.hook_active ?? null, entriesAllowed: r.entries_allowed ?? null, peakEquity: nn(r.peak_equity),
   };
 }
 
@@ -53,4 +54,18 @@ export async function loadActivity(userId: string): Promise<ActivityItem[]> {
   const { data } = await supabase.from("notifications").select("id,title,message,created_at,notification_type")
     .eq("user_id", userId).order("created_at", { ascending: false }).limit(8);
   return (data ?? []).map((n) => ({ id: n.id, title: n.title, message: n.message, at: n.created_at, kind: n.notification_type }));
+}
+
+export async function loadCommands(accountId: string, limit = 10): Promise<EaCommand[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("ea_commands")
+    .select("id,seq,type,status,requested_by,requested_at,expires_at,acknowledged_at,completed_at,confirmed_state,result_message,error_code")
+    .eq("broker_account_id", accountId).order("seq", { ascending: false }).limit(limit);
+  return (data ?? []) as EaCommand[];
+}
+
+export async function flagEnabled(key: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("platform_flags").select("enabled").eq("key", key).maybeSingle();
+  return data?.enabled === true;
 }

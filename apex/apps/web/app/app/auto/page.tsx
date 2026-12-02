@@ -10,7 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { OWNER_EA } from "@/lib/ea-catalog";
-import { loadAccounts } from "@/lib/trading/data";
+import { flagEnabled, loadAccounts, loadCommands } from "@/lib/trading/data";
 import { ageLabel, freshness, snapshotDisplayState } from "@/lib/trading/metrics";
 
 export const metadata = { title: "AUTO" };
@@ -21,6 +21,7 @@ export default async function AutoPage({ searchParams }: { searchParams: Promise
   const { accounts, error } = await loadAccounts(ctx.userId);
   const acc = accounts.find((a) => a.id === wanted) ?? accounts[0];
   const now = Date.now();
+  const [commands, closeAllEnabled] = acc ? await Promise.all([loadCommands(acc.id), flagEnabled("position_commands")]) : [[], false];
 
   return (
     <>
@@ -38,18 +39,20 @@ export default async function AutoPage({ searchParams }: { searchParams: Promise
               <div className="flex items-center gap-3"><Bot className="size-5" aria-hidden /><div><p className="font-medium">EA status · {acc.label}</p><p className="text-xs text-subtle">{acc.brokerName} · <span className="num">{acc.login}</span></p></div></div>
               <div className="flex items-center gap-2">{acc.snapshot && <SourceTag source={acc.snapshot.source} />}<StatusBadge state={snapshotDisplayState(acc.snapshot, now)} /></div>
             </div>
-            <dl className="grid gap-px bg-border sm:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-px bg-border lg:grid-cols-5">
               {[
                 ["Last heartbeat", acc.snapshot ? ageLabel(acc.snapshot.receivedAt, now) : "never"],
                 ["Terminal → broker", acc.snapshot?.brokerConnected == null ? "unknown" : acc.snapshot.brokerConnected ? "connected" : "disconnected"],
                 ["Data", { fresh: "fresh", stale: "stale", lost: "connection lost", none: "no data received" }[freshness(acc.snapshot, now)]],
+                ["Entries (terminal flag)", acc.snapshot?.entriesAllowed == null ? "unknown" : acc.snapshot.entriesAllowed ? "allowed" : "blocked"],
+                ["EA hook", acc.snapshot?.hookActive ? "reporting" : "not installed"],
               ].map(([k, v]) => <div key={k} className="bg-background p-4"><dt className="text-[11px] uppercase tracking-[0.14em] text-subtle">{k}</dt><dd className="mt-1.5 text-sm">{v}</dd></div>)}
             </dl>
             {!acc.snapshot && <p className="border-t border-border px-5 py-3 text-xs text-subtle">Status stays UNKNOWN until the APEX Bridge sends a heartbeat. It is never assumed from a button press.</p>}
           </section>
           <section className="mt-6 rounded-xl border border-border p-5 sm:p-7">
             <h2 className="text-base font-semibold tracking-tight">EA controls</h2>
-            <EaControls account={acc} userActive={ctx.profile.account_status === "ACTIVE"} />
+            <EaControls account={acc} userActive={ctx.profile.account_status === "ACTIVE"} commands={commands} closeAllEnabled={closeAllEnabled} />
           </section>
           <section className="mt-6 rounded-xl border border-border p-5 sm:p-7">
             <h2 className="mb-6 text-base font-semibold tracking-tight">Configuration</h2>

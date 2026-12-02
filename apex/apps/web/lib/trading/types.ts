@@ -33,6 +33,9 @@ export interface AccountSnapshot {
   marginLevel: number | null;
   dayPl: number | null;
   positions: Position[];
+  hookActive?: boolean | null;      // strategy-EA hook alive (Phase 6)
+  entriesAllowed?: boolean | null;  // entry flag read back from the terminal
+  peakEquity?: number | null;
 }
 
 export interface AccountView {
@@ -46,3 +49,10 @@ export interface AccountView {
 }
 
 export interface ActivityItem { id: string; title: string; message: string; at: string; kind: string }
+
+export type CommandStatus = "PENDING" | "ACKNOWLEDGED" | "EXECUTING" | "CONFIRMED" | "FAILED" | "EXPIRED";
+export interface EaCommand {
+  id: string; seq: number; type: "START" | "PAUSE" | "RESUME" | "SAFE_STOP" | "CLOSE_ALL"; status: CommandStatus;
+  requested_by: string; requested_at: string; expires_at: string; acknowledged_at: string | null; completed_at: string | null;
+  confirmed_state: string | null; result_message: string | null; error_code: string | null;
+}

@@ -102,3 +102,31 @@ export async function revokeBridgeTokenAction(fd: FormData): Promise<void> {
   await supabase.rpc("revoke_bridge_token", { _account: str(fd, "id") });
   revalidatePath("/app/accounts");
 }
+
+export interface CommandState { ok?: boolean; message?: string; error?: string; commandId?: string }
+
+/**
+ * Requests an EA command. Success means REQUESTED only — the terminal must confirm it.
+ * The idempotency key is generated once per dialog in the browser, so double-clicks or retries never create a second command.
+ */
+export async function requestCommandAction(_: CommandState, fd: FormData): Promise<CommandState> {
+  const ctx = await requireUser("/app/auto");
+  if (ctx.profile.account_status !== "ACTIVE") return { error: "Your account is restricted — commands are disabled." };
+  const type = str(fd, "type");
+  if (!["START", "PAUSE", "RESUME", "SAFE_STOP", "CLOSE_ALL"].includes(type)) return { error: "Unknown command." };
+  const key = str(fd, "idempotencyKey");
+  if (!/^[A-Za-z0-9:_-]{8,80}$/.test(key)) return { error: "Missing request key — reload the page." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("request_ea_command", {
+    _account: str(fd, "accountId"), _type: type, _idempotency_key: key, _confirm: str(fd, "confirm") || null, _ttl_sec: 60,
+  });
+  if (error) {
+    const msg = error.message.includes("typed confirmation") ? "The confirmation text does not match."
+      : error.message.includes("not enabled") ? "This command is not enabled by the platform owner."
+      : error.code === "54000" ? "Too many open commands — wait for the terminal to process them."
+      : "The command could not be requested.";
+    return { error: msg };
+  }
+  revalidatePath("/app/auto");
+  return { ok: true, commandId: (data as { id: string }).id, message: "Requested. Waiting for the terminal to confirm — nothing has changed yet." };
+}

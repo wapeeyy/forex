@@ -30,6 +30,9 @@ class SimState:
     broker_connected: bool = True
     seed: int = 7
     positions: list[dict] = field(default_factory=list)
+    hook_active: bool | None = None       # simulates the optional strategy-EA hook
+    entries_allowed: bool | None = None
+    last_cmd_seq: int = 0                 # persisted by a real bridge (GlobalVariable)
 
     def __post_init__(self):
         self.rng = random.Random(self.seed)
@@ -60,9 +63,42 @@ def build_payload(st: SimState, now: datetime | None = None) -> dict:
         "account": {"login": st.login, "server": st.server, "currency": "USD", "leverage": 500, "balance": st.balance,
                     "equity": equity, "margin": margin, "free_margin": round(equity - margin, 2),
                     "margin_level": round(equity / margin * 100, 2) if margin else None, "day_pl": round(floating * 0.4, 2)},
-        "ea": {"state": st.ea_state},
+        "ea": {"state": st.ea_state, "hook_active": st.hook_active, "entries_allowed": st.entries_allowed},
         "positions": pos,
     }
+
+
+# Non-trading commands only. CLOSE_ALL is always refused by this build (it cannot touch positions).
+EFFECT = {"START": (True, "RUNNING"), "RESUME": (True, "RUNNING"), "PAUSE": (False, "PAUSED"), "SAFE_STOP": (False, "STOPPED")}
+
+
+def process_commands(client: httpx.Client, token: str, st: SimState, now_epoch: float | None = None,
+                     crash_after_ack: bool = False) -> list[tuple[str, str]]:
+    """Poll → (skip expired) → ACKNOWLEDGED → apply flag → CONFIRMED with read-back state.
+    Mirrors ApexCommands.mqh. Returns [(command_id, outcome)]."""
+    h = {"Authorization": f"Agent {token}"}
+    r = client.get("/v1/agent/commands", params={"after_seq": st.last_cmd_seq}, headers=h)
+    r.raise_for_status()
+    out = []
+    now_epoch = now_epoch if now_epoch is not None else time.time()
+    for c in r.json()["data"]:
+        st.last_cmd_seq = max(st.last_cmd_seq, c["seq"])          # never process the same seq twice
+        if c["expires_epoch"] <= now_epoch:
+            out.append((c["id"], "skipped_expired")); continue
+        a = client.post(f"/v1/agent/commands/{c['id']}/ack", json={"status": "ACKNOWLEDGED"}, headers=h)
+        if a.status_code != 200:
+            out.append((c["id"], f"ack_rejected:{a.json()['error']['code']}")); continue
+        if crash_after_ack:
+            out.append((c["id"], "crashed")); return out
+        if c["type"] not in EFFECT:
+            client.post(f"/v1/agent/commands/{c['id']}/ack", headers=h, json={
+                "status": "FAILED", "error_code": "not_supported", "message": "This bridge build cannot change positions"})
+            out.append((c["id"], "failed_not_supported")); continue
+        st.entries_allowed, st.ea_state = EFFECT[c["type"]]
+        readback = f"entries={'on' if st.entries_allowed else 'off'};ea={st.ea_state};hook={'yes' if st.hook_active else 'no'}"
+        cf = client.post(f"/v1/agent/commands/{c['id']}/ack", headers=h, json={"status": "CONFIRMED", "confirmed_state": readback})
+        out.append((c["id"], "confirmed" if cf.status_code == 200 else f"confirm_rejected:{cf.status_code}"))
+    return out
 
 
 def send(client: httpx.Client, token: str, payload: dict) -> httpx.Response:
@@ -76,16 +112,23 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--interval", type=float, default=5); ap.add_argument("--count", type=int, default=0, help="0 = forever")
     ap.add_argument("--ea-state", choices=["RUNNING", "PAUSED", "STOPPED", "ERROR"], default=None)
     ap.add_argument("--broker-down", action="store_true")
+    ap.add_argument("--commands", action="store_true", help="also poll and process non-trading commands (simulated hook)")
     ap.add_argument("--state-file", default=".bridge_sim_seq.json", help="persists seq so restarts don't replay")
     a = ap.parse_args(argv)
     sf = Path(a.state_file)
-    seq = json.loads(sf.read_text()).get("seq", 0) if sf.exists() else 0
-    st = SimState(a.login, a.server, seq=seq, ea_state=a.ea_state, broker_connected=not a.broker_down)
+    saved = json.loads(sf.read_text()) if sf.exists() else {}
+    seq = saved.get("seq", 0)
+    st = SimState(a.login, a.server, seq=seq, ea_state=a.ea_state, broker_connected=not a.broker_down,
+                  hook_active=True if a.commands else None, entries_allowed=True if a.commands else None,
+                  last_cmd_seq=saved.get("last_cmd_seq", 0))
     with httpx.Client(base_url=a.url, timeout=5) as c:
         n = 0
         while True:
+            if a.commands:
+                for cid, outcome in process_commands(c, a.token, st):
+                    print(f"[sim] command {cid}: {outcome}")
             r = send(c, a.token, build_payload(st))
-            sf.write_text(json.dumps({"seq": st.seq}))
+            sf.write_text(json.dumps({"seq": st.seq, "last_cmd_seq": st.last_cmd_seq}))
             print(f"[sim] seq={st.seq} → {r.status_code} {r.text[:120]}")
             n += 1
             if a.count and n >= a.count:

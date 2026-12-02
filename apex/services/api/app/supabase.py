@@ -16,6 +16,7 @@ _PG = {
     "22023": (422, "invalid_value", "Invalid value"),
     "P0002": (404, "not_found", "Not found"),
     "PGRST116": (404, "not_found", "Not found"),
+    "54000": (429, "too_many_open_commands", "Too many open commands for this account"),
 }
 
 _client: httpx.AsyncClient | None = None

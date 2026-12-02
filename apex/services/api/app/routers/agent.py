@@ -8,7 +8,10 @@ import hashlib
 from datetime import datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Header, Request
+from uuid import UUID
+
+from fastapi import APIRouter, Header, Query, Request
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..config import get_settings
@@ -49,6 +52,8 @@ class Account(_M):
 
 class Ea(_M):
     state: Literal["RUNNING", "PAUSED", "STOPPED", "ERROR"] | None = None
+    hook_active: bool | None = None        # optional strategy-EA hook reports in (Phase 6)
+    entries_allowed: bool | None = None    # entry flag as read back from the terminal
 
 
 class PositionIn(_M):
@@ -139,3 +144,51 @@ async def heartbeat(body: Heartbeat, request: Request, authorization: str | None
             "stale_sequence": "Sequence number already received (replay or restart without persisted seq)",
         }.get(code, "Heartbeat rejected"))
     return {"data": {"ok": True, "server_time": datetime.now(timezone.utc).isoformat(), "next_heartbeat_sec": 5}}
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 6 — command delivery + acknowledgement. Delivery never changes state; only acks do.
+# ---------------------------------------------------------------------------------------------
+_AGENT_ERR = {"invalid_token": (401, "Invalid or revoked agent token"), "account_disabled": (403, "Account disabled"),
+              "not_found": (404, "Command not found for this account"), "already_final": (409, "Command already finished"),
+              "expired": (409, "Command expired — do not execute"), "invalid_transition": (409, "Invalid state transition"),
+              "confirmation_requires_state": (422, "CONFIRMED requires the terminal-reported state")}
+
+
+def _agent_fail(res: dict):
+    code = res.get("code", "rejected")
+    status, msg = _AGENT_ERR.get(code, (400, "Rejected"))
+    raise ApiError(status, code, msg)
+
+
+@router.get("/commands")
+async def poll_commands(request: Request, after_seq: int = Query(0, ge=0, le=2**62), format: Literal["json", "lines"] = "json",
+                        authorization: str | None = Header(default=None)):
+    token = _token_from(authorization)
+    db = Rest.service()
+    res = await db.rpc("bridge_poll_commands", {"_token_hash": _hash(token), "_after_seq": after_seq})
+    if not res.get("ok"):
+        await _log(db, None, token[:12], res.get("code", "poll_rejected"), "command poll rejected", request.client.host if request.client else None)
+        _agent_fail(res)
+    cmds = res["commands"]
+    if format == "lines":   # simple format for MQL5: CMD|id|seq|type|expires_epoch
+        return PlainTextResponse("".join(f"CMD|{c['id']}|{c['seq']}|{c['type']}|{c['expires_epoch']}\n" for c in cmds))
+    return {"data": cmds, "meta": {"server_time": datetime.now(timezone.utc).isoformat()}}
+
+
+class Ack(_M):
+    status: Literal["ACKNOWLEDGED", "EXECUTING", "CONFIRMED", "FAILED"]
+    message: str | None = Field(default=None, max_length=500)
+    confirmed_state: str | None = Field(default=None, max_length=120)
+    error_code: str | None = Field(default=None, pattern=r"^[a-z0-9_]{1,60}$")
+
+
+@router.post("/commands/{command_id}/ack")
+async def ack_command(command_id: UUID, body: Ack, authorization: str | None = Header(default=None)):
+    token = _token_from(authorization)
+    res = await Rest.service().rpc("bridge_ack_command", {
+        "_token_hash": _hash(token), "_id": str(command_id), "_status": body.status, "_message": body.message,
+        "_confirmed_state": body.confirmed_state, "_error_code": body.error_code})
+    if not res.get("ok"):
+        _agent_fail(res)
+    return {"data": res}
