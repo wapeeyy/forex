@@ -1,0 +1,70 @@
+diff --git a/apex/bridge/mql5/ApexBridgeControl.mq5 b/apex/bridge/mql5/ApexBridgeControl.mq5
+index 56f2f74..1bfb6ce 100644
+--- a/apex/bridge/mql5/ApexBridgeControl.mq5
++++ b/apex/bridge/mql5/ApexBridgeControl.mq5
+@@ -45,5 +45,6 @@ void OnTimer()
+   {
+    if(InpEnableCommands) ProcessCommands();
+    if(InpSyncRiskLimits) SyncRiskLimits();
++   SyncLicences();
+    SendHeartbeat();
+   }
+diff --git a/apex/bridge/mql5/ApexCommands.mqh b/apex/bridge/mql5/ApexCommands.mqh
+index 75cd4bc..38b8b4e 100644
+--- a/apex/bridge/mql5/ApexCommands.mqh
++++ b/apex/bridge/mql5/ApexCommands.mqh
+@@ -178,3 +178,29 @@ void SyncRiskLimits()
+    GlobalVariableSet(ApexGV("RISK_MAX_POS"), maxPos);
+    GlobalVariableSet(ApexGV("RISK_MAX_DD_PCT"), maxDd);
+   }
++
++// EA licences (server decides: GET /v1/agent/license). For every EA id the hook registered in the last 2 min,
++// write L_<id> = valid_until (0 = not licensed) and LIC_ENF = 1 when the server enforces licensing.
++// Unreachable cloud: keep the last values; L_<id> expires by itself (max 24 h ahead).
++datetime g_nextLicSync = 0;
++void SyncLicences()
++  {
++   if(TimeLocal() < g_nextLicSync) return;
++   g_nextLicSync = TimeLocal() + 300;
++   string prefix = ApexGV("R_");
++   for(int i = GlobalVariablesTotal() - 1; i >= 0; i--)
++     {
++      string name = GlobalVariableName(i);
++      if(StringFind(name, prefix) != 0) continue;
++      if((long)TimeGMT() - (long)GlobalVariableGet(name) > 120) continue;   // EA not running any more
++      string ea = StringSubstr(name, StringLen(prefix));
++      string resp;
++      int code = HttpCall("GET", "/v1/agent/license?format=lines&ea=" + ea, "", resp);
++      if(code != 200) { LogThrottled("licence check " + ea + " -> HTTP " + IntegerToString(code)); continue; }
++      StringReplace(resp, "\n", "");                         // MQL5 StringTrim* work in place; strip the newline
++      string p[];
++      if(StringSplit(resp, '|', p) < 5 || p[0] != "LIC" || p[1] != ea) continue;
++      GlobalVariableSet(ApexGV("LIC_ENF"), StringToInteger(p[3]) == 1 ? 1 : 0);
++      GlobalVariableSet(ApexGV("L_" + ea), StringToInteger(p[2]) == 1 ? (double)StringToInteger(p[4]) : 0);
++     }
++  }
+diff --git a/apex/bridge/mql5/ApexEaHook.mqh b/apex/bridge/mql5/ApexEaHook.mqh
+index ff85796..1621740 100644
+--- a/apex/bridge/mql5/ApexEaHook.mqh
++++ b/apex/bridge/mql5/ApexEaHook.mqh
+@@ -129,8 +129,9 @@ void ApexHookTick()
+         }
+      }
+ 
+-   // 3. Heartbeat for the bridge / APEX UI.
++   // 3. Heartbeat for the bridge / APEX UI (+ licence registry: the bridge checks every EA id seen here).
+    GlobalVariableSet(ApexHookGV("HOOK_TS"), (double)TimeGMT());
++   if(g_apexEaId != "") GlobalVariableSet(ApexHookGV("R_" + g_apexEaId), (double)TimeGMT());
+    GlobalVariableSet(ApexHookGV("EA_STATE"), g_apexMode);
+   }
+ 
+@@ -171,6 +172,9 @@ bool ApexEntriesAllowed(double newLots, string &why)
+       if(age < 0)        why = "APEX fail-safe: bridge APEX tidak dijumpai (pasang ApexBridgeControl)";
+       else if(age > lim) why = "APEX fail-safe: tiada sambungan APEX " + IntegerToString(age) + " s";
+      }
++   // Licence (server-side entitlement, flag ea_licensing). Only when the bridge reports enforcement is ON.
++   if(why == "" && ApexGVGet("LIC_ENF", 0) > 0.5 && ApexGVGet("L_" + g_apexEaId, 0) < (double)TimeGMT())
++      why = "APEX: lesen EA tiada / tamat (" + g_apexEaId + ")";
+    if(why == "") ApexLocalRiskOk(newLots, why);
+    if(why != "") { ApexHookLog(why); return false; }
+    if(g_apexReason != "") ApexHookLog("");

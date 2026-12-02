@@ -225,3 +225,18 @@ async def risk_limits(format: Literal["json", "lines"] = "json", authorization: 
     if format == "lines":
         return PlainTextResponse("".join(f"RISK|{k}|{v}\n" for k, v in sorted(limits.items())))
     return {"data": limits}
+
+
+@router.get("/license")
+async def ea_license(ea: str = Query(pattern=r"^[A-Z0-9_]{3,40}$"), format: Literal["json", "lines"] = "json",
+                     authorization: str | None = Header(default=None)):
+    """Server-side EA entitlement for the bridge token's account (flag `ea_licensing`, default OFF → always allowed)."""
+    token = _token_from(authorization)
+    res = await Rest.service().rpc("bridge_ea_license", {"_token_hash": _hash(token), "_ea_id": ea})
+    if not res.get("ok"):
+        _agent_fail(res)
+    if format == "lines":   # LIC|<ea>|<1/0>|<enforced 1/0>|<valid_until epoch>|<reason>
+        vu = int(datetime.fromisoformat(res["valid_until"]).timestamp()) if res.get("valid_until") else 0
+        return PlainTextResponse(f"LIC|{ea}|{int(bool(res['allowed']))}|{int(bool(res['enforced']))}|{vu}|{res.get('reason') or ''}\n")
+    return {"data": {k: res.get(k) for k in ("allowed", "enforced", "reason", "valid_until")}}
+

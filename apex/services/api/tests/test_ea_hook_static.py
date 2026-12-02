@@ -1,6 +1,7 @@
 """Static guarantees for the strategy-EA side: hook logic, the reusable template and the strategy EA (patches 0001+0002 applied).
 MetaEditor is not available in CI — these checks complement a manual compile + demo test."""
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -129,3 +130,18 @@ def test_ea_protective_management_identical_to_pre_patch():
     f, o = functions(strip(EA_PATH.read_text())), functions(strip(old))
     for fn in ("CloseAll", "ManageScalpBasket", "CloseBasket", "SendClose", "SendModify", "CheckDailyLimits"):
         assert f[fn] == o[fn], fn
+
+
+def test_patch3_licence_gate_is_inert_until_enforced(tmp_path):
+    """Proposed patch 0003 (not applied): licence only blocks when the bridge sets LIC_ENF; hook stays trade-free."""
+    patch = ROOT / "ea" / "patches" / "0003-hook-ea-licence-gate.patch"
+    d = tmp_path / "r"
+    (d / "apex" / "bridge").mkdir(parents=True)
+    shutil.copytree(ROOT / "apex" / "bridge" / "mql5", d / "apex" / "bridge" / "mql5")
+    subprocess.run(["git", "apply", str(patch)], cwd=d, check=True)
+    hook = (d / "apex/bridge/mql5/ApexEaHook.mqh").read_text()
+    gate = hook[hook.index("bool ApexEntriesAllowed(double newLots, string &why)"):]
+    assert gate.index('ApexGVGet("LIC_ENF", 0) > 0.5') < gate.index("ApexLocalRiskOk(newLots, why)")
+    assert not re.search(r"OrderSend|CTrade|OrderDelete|PositionClose|TRADE_ACTION_", strip(hook))
+    cmds = (d / "apex/bridge/mql5/ApexCommands.mqh").read_text()
+    assert "/v1/agent/license?format=lines&ea=" in cmds and "SyncLicences();" in (d / "apex/bridge/mql5/ApexBridgeControl.mq5").read_text()
