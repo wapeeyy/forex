@@ -34,6 +34,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Docker image (deploy/): self-contained server.js. Off for `next start` (dev, CI).
+  output: process.env.APEX_STANDALONE === "1" ? "standalone" : undefined,
   outputFileTracingRoot: path.join(__dirname),
   poweredByHeader: false,
   async headers() {

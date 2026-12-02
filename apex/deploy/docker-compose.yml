@@ -1,0 +1,62 @@
+# APEX on one Linux VPS: Caddy (HTTPS, auto certificates) → web (Next.js) + api (FastAPI).
+# Database + Auth = hosted Supabase (supabase.com). Values come from deploy/.env (never committed).
+# Live trading stays OFF: forced "false" below, and the API refuses to start otherwise.
+name: apex
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      APEX_DOMAIN: ${APEX_DOMAIN:?set APEX_DOMAIN in deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web, api]
+
+  web:
+    build:
+      context: ../apps/web
+      args:
+        NEXT_PUBLIC_SITE_URL: https://${APEX_DOMAIN}
+        NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:?set SUPABASE_ANON_KEY}
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+        NEXT_PUBLIC_SENTRY_DSN: ${WEB_SENTRY_DSN:-}
+    image: apex-web:latest
+    restart: unless-stopped
+    environment:                     # server-side only; no service-role key in the web container
+      NEXT_PUBLIC_SITE_URL: https://${APEX_DOMAIN}
+      NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_URL}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      APEX_BETA_INVITE_ONLY: ${BETA_INVITE_ONLY:-true}
+      SENTRY_DSN: ${WEB_SENTRY_DSN:-}
+      UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
+      UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
+    expose: ["3000"]
+
+  api:
+    build: ../services/api
+    image: apex-api:latest
+    restart: unless-stopped
+    environment:
+      APEX_ENV: production
+      APEX_LIVE_TRADING_ENABLED: "false"
+      APEX_PAYMENTS_MODE: disabled
+      APEX_CORS_ORIGINS: https://${APEX_DOMAIN}
+      APEX_SUPABASE_URL: ${SUPABASE_URL}
+      APEX_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+      APEX_SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?set SUPABASE_SERVICE_ROLE_KEY}
+      APEX_SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-}
+      APEX_SENTRY_DSN: ${API_SENTRY_DSN:-}
+      APEX_UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
+      APEX_UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
+    expose: ["8000"]
+
+volumes:
+  caddy_data:
+  caddy_config:

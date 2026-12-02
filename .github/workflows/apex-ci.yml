@@ -79,6 +79,19 @@ jobs:
       - name: pytest — incl. repo guards (legacy trade paths, every EA under APEX), hook static tests
         run: python -m pytest -q
 
+  deploy-images:
+    name: Deploy kit — compose config + Docker images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images with throw-away values (nothing is pushed or deployed)
+        working-directory: apex/deploy
+        run: |
+          printf 'APEX_DOMAIN=ci.invalid\nACME_EMAIL=ci@ci.invalid\nSUPABASE_URL=https://ci.supabase.co\nSUPABASE_ANON_KEY=ci-anon\nSUPABASE_SERVICE_ROLE_KEY=ci-service\n' > .env
+          docker compose config -q
+          docker compose build web api
+          rm .env
+
   stack:
     name: DB + API integration + browser E2E (local Supabase)
     runs-on: ubuntu-latest

@@ -40,6 +40,15 @@ describe("legal + public copy", () => {
     expect(screen.getAllByText(/AUTO mode/)[0].closest("li")).not.toHaveTextContent("Coming soon");
   });
 
+  it("pricing shows the owner-approved prices and says payments are not open", async () => {
+    const mod = await import("@/app/pricing/page");
+    const { container } = render(<mod.default />);
+    const t = container.textContent ?? "";
+    for (const v of ["RM99", "RM159", "RM990", "RM1,590", "RM69"]) expect(t).toContain(v);
+    expect(t).toMatch(/Payments are not open yet/);
+    expect(t).not.toMatch(/IB Partner|To be announced/);
+  });
+
   it("no stale Phase 2 copy; FAQ says broker passwords are never stored", () => {
     expect(JSON.stringify(faqs) + buildStatus.label).not.toMatch(/Phase 2/);
     const pw = faqs.find(([q]) => /broker password/i.test(q))![1];

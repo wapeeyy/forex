@@ -1,0 +1,20 @@
+# HTTPS certificates are issued and renewed automatically (Let's Encrypt). DNS: A records for
+# {$APEX_DOMAIN}, www.{$APEX_DOMAIN} and api.{$APEX_DOMAIN} → VPS IP (Cloudflare: "DNS only", grey cloud).
+{
+	email {$ACME_EMAIL}
+}
+
+www.{$APEX_DOMAIN} {
+	redir https://{$APEX_DOMAIN}{uri} permanent
+}
+
+{$APEX_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+# MT5 bridge (ApexBridgeControl) talks to this host. Web pages never need it.
+api.{$APEX_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy api:8000
+}

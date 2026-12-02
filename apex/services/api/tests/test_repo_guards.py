@@ -115,3 +115,20 @@ def test_env_examples_hold_placeholders_only():
             assert placeholder.match(v.strip()), f"{ex.relative_to(ROOT)}:{i} {k} has a non-placeholder value"
             if k.startswith("NEXT_PUBLIC_"):
                 assert not re.search(r"SERVICE|SECRET|PRIVATE|TOKEN|PASSWORD", k), f"{k}: secrets must never be NEXT_PUBLIC_"
+
+
+def test_deploy_kit_keeps_live_off_and_secrets_server_side():
+    import yaml
+    dep = ROOT / "apex/deploy"
+    c = yaml.safe_load((dep / "docker-compose.yml").read_text())["services"]
+    assert c["api"]["environment"]["APEX_LIVE_TRADING_ENABLED"] == "false"
+    assert c["api"]["environment"]["APEX_ENV"] == "production" and c["api"]["environment"]["APEX_PAYMENTS_MODE"] == "disabled"
+    web = {**c["web"]["environment"], **c["web"]["build"]["args"]}
+    assert not any(re.search(r"SERVICE|SECRET|JWT", k) for k in web), "web container/bundle must not get server secrets"
+    assert set(c["caddy"]["ports"]) >= {"80:80", "443:443"} and "ports" not in c["web"] and "ports" not in c["api"]
+    # WORKDIR /app collides with the Next.js /app route (every page redirected to /login) — keep it elsewhere.
+    assert "WORKDIR /app\n" not in (ROOT / "apex/apps/web/Dockerfile").read_text()
+    sh = (dep / "deploy.sh").read_text()
+    assert "REFUSED: live trading must stay OFF" in sh
+    db = (dep / "db.sh").read_text()
+    assert "live_trading" not in db and "position_commands" not in db.replace("never touches live-trading or command flags", "")
