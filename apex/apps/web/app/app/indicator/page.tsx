@@ -1,13 +1,15 @@
-import { LineChart } from "lucide-react";
-import { EmptyState, PageHeader } from "@/components/app/page-parts";
+import { PageHeader } from "@/components/app/page-parts";
+import { IndicatorWorkbench } from "@/components/modes/indicator-workbench";
+import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "INDICATOR" };
 
-export default function Page() {
+export default async function IndicatorPage() {
+  await requireUser("/app/indicator");
   return (
     <>
-      <PageHeader eyebrow="Trading mode" title="INDICATOR" />
-      <EmptyState icon={LineChart} title="Not available yet">Charts, RSI/EMA/MACD, support & resistance and alerts. Built in Phase 4.</EmptyState>
+      <PageHeader eyebrow="Trading mode" title="INDICATOR" description="EMA, RSI, MACD and support/resistance on a demo price series. Live market data and alerts are not connected yet." />
+      <IndicatorWorkbench />
     </>
   );
 }
