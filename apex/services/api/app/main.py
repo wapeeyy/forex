@@ -13,13 +13,15 @@ from . import errors, supabase
 from .config import check_startup_safety, get_settings
 from .errors import ApiError
 from .observability import init_sentry
-from .ratelimit import Window
+from .ratelimit import SharedWindow
 from .routers import admin, agent, billing, broker_accounts, commands, me, risk, workers
 
 settings = get_settings()
 check_startup_safety(settings)
 init_sentry(settings)
-_api_limit = Window(settings.api_rate_limit_per_min, 60)
+_api_limit = SharedWindow("api", settings.api_rate_limit_per_min, 60)
+_agent_limit = SharedWindow("agent", settings.agent_rate_limit_per_min, 60)
+_agent_bad_ip = SharedWindow("agent_badip", 30, 60)   # unauthenticated / malformed agent calls per IP
 
 
 @asynccontextmanager
@@ -54,10 +56,19 @@ async def guards(request, call_next):
     cl = request.headers.get("content-length")
     if cl and cl.isdigit() and int(cl) > settings.max_body_bytes:
         return JSONResponse({"error": {"code": "too_large", "message": "Request body too large"}}, status_code=413)
+    ip = request.client.host if request.client else "?"   # real client IP needs uvicorn --proxy-headers behind a proxy
+    limited = JSONResponse({"error": {"code": "rate_limited", "message": "Too many requests"}}, status_code=429, headers={"Retry-After": "60"})
     if request.url.path.startswith("/api/v1/"):
-        ip = request.client.host if request.client else "?"
-        if not _api_limit.allow(ip):
-            return JSONResponse({"error": {"code": "rate_limited", "message": "Too many requests"}}, status_code=429, headers={"Retry-After": "60"})
+        if not await _api_limit.allow(ip):
+            return limited
+    elif request.url.path.startswith("/v1/agent/") or request.url.path.startswith("/v1/worker/"):
+        auth = request.headers.get("authorization") or ""
+        tok = auth.split(" ", 1)[1].strip() if " " in auth else ""
+        if len(tok) < 20:
+            if not await _agent_bad_ip.allow(ip):
+                return limited
+        elif not await _agent_limit.allow(tok[:16]):   # token prefix only — never the full token
+            return limited
     return await call_next(request)
 
 

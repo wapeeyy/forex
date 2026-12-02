@@ -101,3 +101,17 @@ def test_new_eas_come_from_the_template():
         raw = ea.read_text(errors="ignore")
         assert raw.count("APEX: JANGAN buang") >= 5, f"{ea.name}: create new EAs from ea/templates/ApexEA_Template.mq5"
     assert (ROOT / "ea/templates/README.md").exists()
+
+
+def test_env_examples_hold_placeholders_only():
+    placeholder = re.compile(r"^(|false|true|disabled|development|\d+|https?://(localhost|YOUR-PROJECT)[^\s]*|your-[a-z-]+)$")
+    for ex in [p for p in tracked() if p.name.startswith(".env") and p.exists()]:
+        assert ex.name.endswith(".example"), f"{ex}: only .env*.example files may be committed"
+        for i, line in enumerate(ex.read_text().splitlines(), 1):
+            line = line.split("#", 1)[0].strip()
+            if "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            assert placeholder.match(v.strip()), f"{ex.relative_to(ROOT)}:{i} {k} has a non-placeholder value"
+            if k.startswith("NEXT_PUBLIC_"):
+                assert not re.search(r"SERVICE|SECRET|PRIVATE|TOKEN|PASSWORD", k), f"{k}: secrets must never be NEXT_PUBLIC_"

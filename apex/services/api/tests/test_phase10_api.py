@@ -32,8 +32,8 @@ def test_body_size_limit(client):
 
 def test_per_ip_rate_limit(client, monkeypatch):
     from app import main
-    from app.ratelimit import Window
-    monkeypatch.setattr(main, "_api_limit", Window(3, 60))
+    from app.ratelimit import SharedWindow
+    monkeypatch.setattr(main, "_api_limit", SharedWindow("api", 3, 60))
     codes = [client.get("/api/v1/users/me").status_code for _ in range(5)]
     assert codes[:3] == [401, 401, 401] and codes[3:] == [429, 429]
 

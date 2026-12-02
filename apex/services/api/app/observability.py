@@ -22,6 +22,9 @@ def scrub(event: dict, _hint: dict | None = None) -> dict:
         for k in list(data):
             if _SECRET.search(k):
                 data[k] = "[scrubbed]"
+        if isinstance(data.get("url"), str):
+            data["url"] = data["url"].split("?")[0]
+        data.pop("http.query", None)
     return event
 
 
@@ -32,5 +35,6 @@ def init_sentry(s: Settings) -> bool:
 
     sentry_sdk.init(dsn=s.sentry_dsn, environment=s.env, release=f"apex-api@{s.version}",
                     send_default_pii=False, traces_sample_rate=0.0, max_request_body_size="never",
+                    include_local_variables=False,        # stack-frame locals could hold tokens
                     before_send=scrub)
     return True

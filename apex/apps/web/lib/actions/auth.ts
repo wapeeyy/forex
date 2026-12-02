@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { siteUrl, supabaseEnv } from "@/lib/supabase/env";
 import { hasErrors, safeNext, validateEmail, validateLogin, validateNewPassword, validateRegister } from "@/lib/validation";
 import { checkInvite, INVITE_REJECTED, inviteOnly } from "@/lib/beta";
+import { allow, clientIp, RATE_LIMITED } from "@/lib/rate-limit";
 import type { FormState } from "./state";
 
 const NOT_CONFIGURED: FormState = { error: "Authentication is not configured on this deployment yet." };
@@ -42,6 +43,8 @@ export async function signUpAction(_: FormState, fd: FormData): Promise<FormStat
   if (invite) return { fieldErrors: { invite }, values };
   const cap = captcha(fd);
   if (cap.error) return { error: cap.error, values };
+  const ip = await clientIp();
+  if (!(await allow([["signup_ip", ip, 5, 600], ["signup_email", input.email, 3, 3600]]))) return { error: RATE_LIMITED, values };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signUp({
@@ -67,6 +70,8 @@ export async function signInAction(_: FormState, fd: FormData): Promise<FormStat
   if (hasErrors(fieldErrors)) return { fieldErrors, values };
   const cap = captcha(fd);
   if (cap.error) return { error: cap.error, values };
+  const ip = await clientIp();
+  if (!(await allow([["login_ip", ip, 20, 300], ["login_email", input.email, 10, 300]]))) return { error: RATE_LIMITED, values };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ ...input, options: { captchaToken: cap.token } });
@@ -83,6 +88,7 @@ export async function forgotPasswordAction(_: FormState, fd: FormData): Promise<
   if (err) return { fieldErrors: { email: err }, values: { email } };
   const cap = captcha(fd);
   if (cap.error) return { error: cap.error, values: { email } };
+  if (!(await allow([["mail_ip", await clientIp(), 5, 600], ["mail_email", email, 3, 600]]))) return { error: RATE_LIMITED, values: { email } };
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${siteUrl()}/auth/callback?next=/reset-password`, captchaToken: cap.token });
   if (error?.code === "captcha_failed") return { error: CAPTCHA_FAILED, values: { email } };
@@ -113,6 +119,7 @@ export async function resendVerificationAction(_: FormState, fd: FormData): Prom
   if (err) return { fieldErrors: { email: err }, values: { email } };
   const cap = captcha(fd);
   if (cap.error) return { error: cap.error, values: { email } };
+  if (!(await allow([["mail_ip", await clientIp(), 5, 600], ["mail_email", email, 3, 600]]))) return { error: RATE_LIMITED, values: { email } };
   const supabase = await createClient();
   const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${siteUrl()}/auth/callback?next=/app/dashboard`, captchaToken: cap.token } });
   if (error?.code === "captcha_failed") return { error: CAPTCHA_FAILED, values: { email } };

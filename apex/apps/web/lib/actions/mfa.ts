@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseEnv } from "@/lib/supabase/env";
 import { safeNext } from "@/lib/validation";
+import { allow, clientIp, RATE_LIMITED } from "@/lib/rate-limit";
 import type { FormState } from "./state";
 
 export interface EnrollResult { factorId?: string; qr?: string; secret?: string; error?: string }
@@ -28,6 +29,7 @@ export async function verifyTotpAction(_: FormState, fd: FormData): Promise<Form
   const factorId = String(fd.get("factorId") ?? "");
   const code = String(fd.get("code") ?? "").replace(/\s+/g, "");
   if (!/^\d{6}$/.test(code)) return { fieldErrors: { code: "Enter the 6-digit code from your authenticator app" } };
+  if (!(await allow([["mfa_ip", await clientIp(), 20, 300], ["mfa_factor", factorId || "none", 6, 300]]))) return { error: RATE_LIMITED };
   const supabase = await createClient();
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
   if (error) {

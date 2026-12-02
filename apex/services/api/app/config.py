@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     webhook_tolerance_sec: int = 300
     api_rate_limit_per_min: int = 300        # per client IP on /api/v1 (in-process; see SECURITY-AUDIT M-2)
     max_body_bytes: int = 262_144
+    # Shared rate limiting across instances (Upstash Redis REST). Empty = in-process (single instance only).
+    upstash_redis_rest_url: str = ""
+    upstash_redis_rest_token: str = ""
+    agent_rate_limit_per_min: int = 240       # per bridge token on /v1/agent/* (heartbeat has its own min interval)
     # Error monitoring (Sentry). Empty = off. Server-side only.
     sentry_dsn: str = ""
 

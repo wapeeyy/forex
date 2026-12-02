@@ -36,6 +36,17 @@ jobs:
         run: |
           ! git ls-files | grep -E '(^|/)\.env($|\.(local|development|production|test)$)'
 
+  secrets-scan:
+    name: Secret scan (gitleaks, full history)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: gitleaks
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz | tar xz gitleaks
+          ./gitleaks git --redact --no-banner --exit-code 1 .
+
   web:
     name: Web — lint, types, unit, build
     runs-on: ubuntu-latest
@@ -49,7 +60,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npm audit --omit=dev --audit-level=high
+      - name: No service-role key / secrets in the browser bundle
+        run: |
+          ! grep -rlE "service_role|SERVICE_ROLE|sk_live|APEX_SUPABASE_SERVICE" .next/static
+      - run: npm audit --audit-level=high
 
   api-unit:
     name: API — unit + static (MQL5 hook) tests
@@ -59,8 +73,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13", cache: pip, cache-dependency-path: apex/services/api/requirements*.txt }
-      - run: pip install -r requirements-dev.txt
-      - name: pytest (integration tests auto-skip without the local stack)
+      - run: pip install -r requirements-dev.txt pip-audit
+      - name: pip-audit (API, agent, DB tests)
+        run: pip-audit -r requirements.txt -r ../agent/requirements.txt -r ../../supabase/tests/requirements.txt
+      - name: pytest — incl. repo guards (legacy trade paths, every EA under APEX), hook static tests
         run: python -m pytest -q
 
   stack:
@@ -96,12 +112,12 @@ jobs:
           set -a; . apex/supabase/local/.env; set +a
           cd apex/services/api
           APEX_SUPABASE_URL=http://localhost:54321 APEX_SUPABASE_ANON_KEY=$ANON_KEY APEX_SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY \
-          APEX_SUPABASE_JWT_SECRET=$JWT_SECRET APEX_BRIDGE_MIN_INTERVAL_MS=0 APEX_API_RATE_LIMIT_PER_MIN=100000 \
+          APEX_SUPABASE_JWT_SECRET=$JWT_SECRET APEX_BRIDGE_MIN_INTERVAL_MS=0 APEX_API_RATE_LIMIT_PER_MIN=100000 APEX_AGENT_RATE_LIMIT_PER_MIN=100000 \
             nohup python -m uvicorn app.main:app --port 8000 > /tmp/api.log 2>&1 &
           cd ../../apps/web
           printf 'NEXT_PUBLIC_SITE_URL=http://localhost:3000\nNEXT_PUBLIC_SUPABASE_URL=http://localhost:54321\nNEXT_PUBLIC_SUPABASE_ANON_KEY=%s\n' "$ANON_KEY" > .env.local
           npm ci && npx playwright install --with-deps chromium && npm run build
-          nohup npx next start -p 3000 > /tmp/web.log 2>&1 &
+          APEX_AUTH_RATE_LIMIT_SCALE=100 nohup npx next start -p 3000 > /tmp/web.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS localhost:3000 >/dev/null && curl -fsS localhost:8000/health >/dev/null && break; sleep 2; done
       - name: Browser E2E (smoke, auth incl. admin TOTP, phases)
         working-directory: apex/apps/web
@@ -111,6 +127,7 @@ jobs:
           APEX_PYTHON: python3
           PYTHONPATH: ${{ github.workspace }}/apex/services/agent
         run: |
+          node tests/e2e/headers.mjs
           node tests/e2e/smoke.mjs
           node tests/e2e/auth.mjs
           node tests/e2e/phases.mjs

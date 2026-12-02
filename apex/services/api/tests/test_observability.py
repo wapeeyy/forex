@@ -16,3 +16,17 @@ def test_scrub_removes_secrets_and_pii():
     assert e["request"] == {"url": "https://api/v1/x"}
     assert e["user"] == {"id": "u1"}
     assert e["breadcrumbs"]["values"][0]["data"] == {"Authorization": "[scrubbed]", "status": 200}
+
+
+def test_sentry_init_options_are_private(monkeypatch):
+    import sentry_sdk
+    seen = {}
+    monkeypatch.setattr(sentry_sdk, "init", lambda **kw: seen.update(kw))
+    assert init_sentry(Settings(sentry_dsn="https://k@o0.ingest.sentry.io/1")) is True
+    assert seen["send_default_pii"] is False and seen["include_local_variables"] is False
+    assert seen["max_request_body_size"] == "never" and seen["before_send"] is scrub
+
+
+def test_scrub_breadcrumb_urls():
+    e = scrub({"breadcrumbs": {"values": [{"data": {"url": "http://db/rest/v1/x?select=*&id=eq.1", "http.query": "a=b"}}]}})
+    assert e["breadcrumbs"]["values"][0]["data"] == {"url": "http://db/rest/v1/x"}
