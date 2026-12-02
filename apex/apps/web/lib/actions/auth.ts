@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { siteUrl, supabaseEnv } from "@/lib/supabase/env";
 import { hasErrors, safeNext, validateEmail, validateLogin, validateNewPassword, validateRegister } from "@/lib/validation";
+import { checkInvite } from "@/lib/beta";
 import type { FormState } from "./state";
 
 const NOT_CONFIGURED: FormState = { error: "Authentication is not configured on this deployment yet." };
@@ -13,6 +14,7 @@ function authMessage(code: string | undefined, fallback: string): string {
     case "email_not_confirmed": return "Please verify your email first. Check your inbox or resend the verification email.";
     case "user_banned": return "This account has been disabled. Contact support.";
     case "weak_password": return "Choose a stronger password.";
+    case "captcha_failed": return CAPTCHA_FAILED;
     case "same_password": return "Your new password must be different from the old one.";
     case "over_email_send_rate_limit":
     case "over_request_rate_limit": return "Too many attempts. Please wait a minute and try again.";
@@ -22,18 +24,30 @@ function authMessage(code: string | undefined, fallback: string): string {
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "");
 
+/** Turnstile token (verified by Supabase Auth when CAPTCHA protection is on). Missing → friendly error, no Auth call. */
+function captcha(fd: FormData): { token?: string; error?: string } {
+  if (!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) return {};
+  const token = str(fd, "captchaToken");
+  return token ? { token } : { error: "Please complete the security check." };
+}
+const CAPTCHA_FAILED = "The security check failed or expired. Please try again.";
+
 export async function signUpAction(_: FormState, fd: FormData): Promise<FormState> {
   if (!supabaseEnv()) return NOT_CONFIGURED;
   const input = { fullName: str(fd, "fullName"), email: str(fd, "email").trim().toLowerCase(), password: str(fd, "password"), confirm: str(fd, "confirm"), terms: fd.get("terms") === "on" };
-  const values = { fullName: input.fullName, email: input.email };
+  const values = { fullName: input.fullName, email: input.email, invite: str(fd, "invite") };
   const fieldErrors = validateRegister(input);
   if (hasErrors(fieldErrors)) return { fieldErrors, values };
+  const invite = checkInvite(str(fd, "invite"));
+  if (invite) return { fieldErrors: { invite }, values };
+  const cap = captcha(fd);
+  if (cap.error) return { error: cap.error, values };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signUp({
     email: input.email,
     password: input.password,
-    options: { data: { full_name: input.fullName.trim() }, emailRedirectTo: `${siteUrl()}/auth/callback?next=/app/dashboard` },
+    options: { data: { full_name: input.fullName.trim() }, emailRedirectTo: `${siteUrl()}/auth/callback?next=/app/dashboard`, captchaToken: cap.token },
   });
   // Existing addresses get the same response as new ones (no account enumeration).
   if (error && error.code !== "user_already_exists") {
@@ -49,9 +63,11 @@ export async function signInAction(_: FormState, fd: FormData): Promise<FormStat
   const values = { email: input.email };
   const fieldErrors = validateLogin(input);
   if (hasErrors(fieldErrors)) return { fieldErrors, values };
+  const cap = captcha(fd);
+  if (cap.error) return { error: cap.error, values };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(input);
+  const { error } = await supabase.auth.signInWithPassword({ ...input, options: { captchaToken: cap.token } });
   if (error) {
     return { error: authMessage(error.code, "Sign in failed. Please try again."), values: { ...values, code: error.code ?? "" } };
   }
@@ -63,8 +79,11 @@ export async function forgotPasswordAction(_: FormState, fd: FormData): Promise<
   const email = str(fd, "email").trim().toLowerCase();
   const err = validateEmail(email);
   if (err) return { fieldErrors: { email: err }, values: { email } };
+  const cap = captcha(fd);
+  if (cap.error) return { error: cap.error, values: { email } };
   const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${siteUrl()}/auth/callback?next=/reset-password` });
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${siteUrl()}/auth/callback?next=/reset-password`, captchaToken: cap.token });
+  if (error?.code === "captcha_failed") return { error: CAPTCHA_FAILED, values: { email } };
   if (error && (error.code === "over_email_send_rate_limit" || error.status === 429)) return { error: authMessage(error.code, ""), values: { email } };
   // Same message whether or not the address exists.
   return { ok: true, message: "If an account exists for that email, a reset link is on its way. The link expires in 1 hour." };

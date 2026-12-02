@@ -4,14 +4,18 @@ import type { NextConfig } from "next";
 const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const https = (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://");
 const dev = process.env.NODE_ENV !== "production";
+const turnstile = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? " https://challenges.cloudflare.com" : "";
+const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN ?? "";
+const sentry = sentryDsn ? ` ${new URL(sentryDsn).origin}` : "";
 // Next.js hydration needs inline scripts unless a per-request nonce is used (see docs/SECURITY-AUDIT.md L-1).
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}${turnstile}`,
+  `frame-src 'self'${turnstile}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src 'self'${supabase ? ` ${new URL(supabase).origin}` : ""}`,
+  `connect-src 'self'${supabase ? ` ${new URL(supabase).origin}` : ""}${sentry}${turnstile}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

@@ -8,6 +8,7 @@ import { initialState } from "@/lib/actions/state";
 import { forgotPasswordAction, resendVerificationAction, resetPasswordAction, signInAction, signUpAction } from "@/lib/actions/auth";
 import { PASSWORD_RULES } from "@/lib/validation";
 import { cn } from "@/lib/utils";
+import { Turnstile } from "./turnstile";
 
 function PasswordChecklist({ value }: { value: string }) {
   return (
@@ -52,6 +53,7 @@ export function LoginForm({ next, notice }: { next?: string; notice?: React.Reac
           Forgot password?
         </Link>
       </div>
+      <Turnstile resetKey={state} />
       <SubmitButton size="lg" pendingText="Signing in…">Log in</SubmitButton>
     </form>
   );
@@ -61,12 +63,16 @@ function LegalLink({ href, children }: { href: string; children: React.ReactNode
   return <Link href={href} target="_blank" rel="noopener" className="text-foreground underline underline-offset-4">{children}</Link>;
 }
 
-export function RegisterForm() {
+export function RegisterForm({ inviteOnly = false }: { inviteOnly?: boolean }) {
   const [state, action] = useActionState(signUpAction, initialState);
   const [pw, setPw] = useState("");
   return (
     <form action={action} className="grid gap-5" noValidate>
       {state.error && <Alert tone="error">{state.error}</Alert>}
+      {inviteOnly && (
+        <Field label="Invite code" name="invite" autoComplete="off" defaultValue={state.values?.invite} error={state.fieldErrors?.invite}
+          hint="APEX is invite-only during the private beta." required />
+      )}
       <Field label="Full name" name="fullName" autoComplete="name" defaultValue={state.values?.fullName} error={state.fieldErrors?.fullName} required />
       <Field label="Email" name="email" type="email" autoComplete="email" inputMode="email" placeholder="you@example.com"
         defaultValue={state.values?.email} error={state.fieldErrors?.email} required />
@@ -86,6 +92,7 @@ export function RegisterForm() {
         </label>
         {state.fieldErrors?.terms && <p className="text-xs text-negative">{state.fieldErrors.terms}</p>}
       </div>
+      <Turnstile resetKey={state} />
       <SubmitButton size="lg" pendingText="Creating account…">Create account</SubmitButton>
     </form>
   );
@@ -99,6 +106,7 @@ export function ForgotPasswordForm() {
       {state.error && <Alert tone="error">{state.error}</Alert>}
       <Field label="Email" name="email" type="email" autoComplete="email" inputMode="email" defaultValue={state.values?.email}
         error={state.fieldErrors?.email} required />
+      <Turnstile resetKey={state} />
       <SubmitButton size="lg" pendingText="Sending…">Send reset link</SubmitButton>
     </form>
   );

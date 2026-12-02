@@ -17,6 +17,15 @@ describe("legal + public copy", () => {
     expect(screen.getByRole("link", { name: "Risk Disclosure" })).toHaveAttribute("href", "/risk-disclosure");
   });
 
+  it("register shows the invite-code field only when the beta flag is on", async () => {
+    const { RegisterForm } = await import("@/components/auth/forms");
+    const { unmount } = render(<RegisterForm />);
+    expect(document.querySelector("#invite")).toBeNull();
+    unmount();
+    render(<RegisterForm inviteOnly />);
+    expect(document.querySelector("#invite")).not.toBeNull();
+  });
+
   it.each([["terms"], ["privacy"], ["risk-disclosure"]])("/%s is marked DRAFT - pending legal review", async (p) => {
     const mod = await import(`@/app/${p}/page`);
     render(<mod.default />);
