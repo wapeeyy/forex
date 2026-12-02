@@ -143,7 +143,25 @@ async def heartbeat(body: Heartbeat, request: Request, authorization: str | None
             "account_mismatch": "This token belongs to a different MT5 login/server",
             "stale_sequence": "Sequence number already received (replay or restart without persisted seq)",
         }.get(code, "Heartbeat rejected"))
-    return {"data": {"ok": True, "server_time": datetime.now(timezone.utc).isoformat(), "next_heartbeat_sec": 5}}
+    risk = await _run_risk_engine(db, res["account_id"], prefix, ip)
+    return {"data": {"ok": True, "server_time": datetime.now(timezone.utc).isoformat(), "next_heartbeat_sec": 5, "risk_decision": risk}}
+
+
+async def _run_risk_engine(db: Rest, account_id: str, prefix: str, ip: str | None) -> str | None:
+    """Evaluate after every accepted heartbeat. A risk-engine failure never rejects telemetry."""
+    from ..risk import evaluate
+    try:
+        snap, _ = await db.select("account_state", {"select": "*", "broker_account_id": f"eq.{account_id}"})
+        prof, _ = await db.select("risk_profiles", {"select": "risk_settings,admin_limits", "broker_account_id": f"eq.{account_id}"})
+        if not prof:
+            return None
+        r = evaluate(snap[0] if snap else None, prof[0]["risk_settings"], prof[0]["admin_limits"])
+        await db.rpc("record_risk_evaluation", {"_account": account_id, "_decision": r["decision"], "_reasons": r["reasons"],
+                                                "_checks": r["checks"], "_data_at": snap[0]["received_at"] if snap else None})
+        return r["decision"]
+    except ApiError as e:
+        await _log(db, account_id, prefix, "risk_engine_error", e.message, ip)
+        return None
 
 
 # ---------------------------------------------------------------------------------------------
@@ -192,3 +210,17 @@ async def ack_command(command_id: UUID, body: Ack, authorization: str | None = H
     if not res.get("ok"):
         _agent_fail(res)
     return {"data": res}
+
+
+@router.get("/risk-limits")
+async def risk_limits(format: Literal["json", "lines"] = "json", authorization: str | None = Header(default=None)):
+    """Effective local ceilings for the terminal hook (enforced even when the cloud is unreachable)."""
+    token = _token_from(authorization)
+    db = Rest.service()
+    acc = await db.rpc("bridge_poll_commands", {"_token_hash": _hash(token), "_after_seq": 2**62})   # auth + account lookup only
+    if not acc.get("ok"):
+        _agent_fail(acc)
+    limits = await db.rpc("effective_risk_limits", {"_account": acc["account_id"]}) or {}
+    if format == "lines":
+        return PlainTextResponse("".join(f"RISK|{k}|{v}\n" for k, v in sorted(limits.items())))
+    return {"data": limits}

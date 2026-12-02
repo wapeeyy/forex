@@ -130,3 +130,18 @@ export async function requestCommandAction(_: CommandState, fd: FormData): Promi
   revalidatePath("/app/auto");
   return { ok: true, commandId: (data as { id: string }).id, message: "Requested. Waiting for the terminal to confirm — nothing has changed yet." };
 }
+
+export async function saveRiskSettingsAction(_: FormState, fd: FormData): Promise<FormState> {
+  const ctx = await requireUser("/app/risk");
+  if (ctx.profile.account_status !== "ACTIVE") return { error: "Your account is restricted — risk settings are read-only." };
+  const { validateRisk, RISK_KEYS } = await import("@/lib/risk");
+  const values = Object.fromEntries(RISK_KEYS.map((k) => [k.key, str(fd, k.key)]));
+  const ceilings = JSON.parse(str(fd, "ceilings") || "{}");
+  const { errors, parsed } = validateRisk(values, ceilings);
+  if (Object.keys(errors).length) return { fieldErrors: errors, values };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("customer_set_risk_settings", { _account: str(fd, "accountId"), _settings: parsed });
+  if (error) return { error: error.message.includes("exceeds administrator") ? "A value exceeds the administrator limit." : "Could not save risk settings.", values };
+  revalidatePath("/app/risk");
+  return { ok: true, message: "Risk settings saved. The bridge sends the stricter of your setting and the admin limit to the terminal." };
+}

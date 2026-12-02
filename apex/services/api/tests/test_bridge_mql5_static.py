@@ -69,3 +69,10 @@ def test_hook_only_gates_entries():
 def test_owner_ea_unchanged_marker():
     ea = (D.parents[2] / "ea" / "WallStreet_SuperScalp_v1.6.mq5").read_text(errors="ignore")
     assert "ApexEaHook" not in ea and "APEX_" not in ea
+
+
+def test_risk_sync_keeps_last_values_offline_and_feeds_hook():
+    body = CMDS[CMDS.index("void SyncRiskLimits"):]
+    assert "if(code != 200) return;" in body
+    for gv in ("RISK_MAX_LOT", "RISK_MAX_POS", "RISK_MAX_DD_PCT"):
+        assert gv in body and gv in HOOK

@@ -26,3 +26,14 @@ export async function setAdminRoleAction(fd: FormData): Promise<void> {
   await supabase.rpc("owner_set_admin", { _user: userId, _grant: fd.get("grant") === "true" });
   revalidatePath(`/admin/users/${userId}`);
 }
+
+export async function setRiskLimitsAction(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const { validateRisk, RISK_KEYS } = await import("@/lib/risk");
+  const values = Object.fromEntries(RISK_KEYS.map((k) => [k.key, String(fd.get(k.key) ?? "")]));
+  const { errors, parsed } = validateRisk(values);
+  if (Object.keys(errors).length) return;
+  const supabase = await createClient();
+  await supabase.rpc("admin_set_risk_limits", { _account: String(fd.get("accountId")), _limits: parsed });
+  revalidatePath(`/admin/users/${String(fd.get("userId"))}`);
+}

@@ -6,6 +6,7 @@ import { AccountStatusPill } from "@/components/admin/status-pill";
 import { AdminRoleAction, StatusActions } from "@/components/admin/user-actions";
 import { AuditTable, type AuditRow } from "@/components/admin/audit-table";
 import { Badge } from "@/components/ui/badge";
+import { RiskLimitsForm } from "@/components/admin/risk-limits";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -17,9 +18,10 @@ export default async function UserDetail({ params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
   const supabase = await createClient();
-  const [{ data }, { data: audit }] = await Promise.all([
+  const [{ data }, { data: audit }, { data: accs }] = await Promise.all([
     supabase.rpc("admin_get_user", { _user: id }),
     supabase.from("audit_logs").select("*").eq("resource_id", id).order("id", { ascending: false }).limit(20),
+    supabase.from("broker_accounts").select("id,account_label,account_number_reference,risk_profiles(admin_limits)").eq("user_id", id),
   ]);
   const u = data?.[0];
   if (!u) notFound();
@@ -56,6 +58,16 @@ export default async function UserDetail({ params }: { params: Promise<{ id: str
           </div>
         )}
       </section>
+      {(accs ?? []).length > 0 && (
+        <section className="mt-8 grid gap-4 rounded-xl border border-border p-5 sm:p-7">
+          <div><h2 className="text-base font-semibold tracking-tight">Risk ceilings</h2>
+            <p className="mt-1 text-sm text-muted">Customers can never exceed these. Empty = no ceiling. Changes are audited.</p></div>
+          {(accs ?? []).map((a) => {
+            const rp = Array.isArray(a.risk_profiles) ? a.risk_profiles[0] : a.risk_profiles;
+            return <RiskLimitsForm key={a.id} userId={u.id} accountId={a.id} label={`${a.account_label} · ${a.account_number_reference}`} limits={(rp?.admin_limits ?? {}) as Record<string, number>} />;
+          })}
+        </section>
+      )}
       <section className="mt-8 rounded-xl border border-border">
         <h2 className="border-b border-border px-5 py-4 text-sm font-semibold">Audit trail</h2>
         <AuditTable rows={(audit ?? []) as AuditRow[]} />

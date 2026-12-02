@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import errors, supabase
 from .config import get_settings
-from .routers import admin, agent, broker_accounts, commands, me
+from .routers import admin, agent, broker_accounts, commands, me, risk
 
 settings = get_settings()
 
@@ -66,3 +66,4 @@ app.include_router(broker_accounts.router)
 app.include_router(admin.router)
 app.include_router(agent.router)
 app.include_router(commands.router)
+app.include_router(risk.router)

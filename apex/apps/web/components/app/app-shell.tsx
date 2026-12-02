@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bot, LayoutDashboard, LineChart, LogOut, Menu, MousePointerClick, Settings, Shield, User, Wallet, Users, ScrollText } from "lucide-react";
+import { Bot, CreditCard, LayoutDashboard, LineChart, LogOut, Menu, MousePointerClick, Server, Settings, Shield, ShieldAlert, User, Wallet, Users, ScrollText } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,12 +14,16 @@ const customerNav = [
   { href: "/app/indicator", label: "INDICATOR", icon: LineChart },
   { href: "/app/manual", label: "MANUAL", icon: MousePointerClick },
   { href: "/app/accounts", label: "Trading accounts", icon: Wallet },
+  { href: "/app/risk", label: "Risk", icon: ShieldAlert },
+  { href: "/app/billing", label: "Subscription", icon: CreditCard },
   { href: "/app/profile", label: "Profile", icon: User },
   { href: "/app/settings", label: "Settings", icon: Settings },
 ];
 const adminNav = [
   { href: "/admin/dashboard", label: "Admin overview", icon: Shield },
   { href: "/admin/users", label: "Users", icon: Users },
+  { href: "/admin/workers", label: "Workers", icon: Server },
+  { href: "/admin/billing", label: "Billing & IB", icon: CreditCard },
   { href: "/admin/settings", label: "Roles & audit", icon: ScrollText },
 ];
 

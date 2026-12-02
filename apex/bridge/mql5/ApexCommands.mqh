@@ -102,3 +102,28 @@ void ProcessCommands()
       Print("APEX Bridge: command #", seq, " ", type, " → ", readback);
      }
   }
+
+//--- Phase 7: local risk ceilings for the hook (kept in the terminal; survive cloud loss) -------------
+// Keys not returned by the server are reset to 0 (= no ceiling) so a removed limit is also removed locally.
+void SyncRiskLimits()
+  {
+   string resp;
+   int code = HttpCall("GET", "/v1/agent/risk-limits?format=lines", "", resp);
+   if(code != 200) return;                    // keep the last known ceilings when the cloud is unreachable
+   double maxLot = 0, maxPos = 0, maxDd = 0;
+   string lines[];
+   int nl = StringSplit(resp, '\n', lines);
+   for(int i = 0; i < nl; i++)
+     {
+      string p[];
+      if(StringSplit(lines[i], '|', p) < 3 || p[0] != "RISK") continue;
+      double v = StringToDouble(p[2]);
+      if(v <= 0 || !MathIsValidNumber(v)) continue;
+      if(p[1] == "max_lot") maxLot = v;
+      else if(p[1] == "max_positions") maxPos = v;
+      else if(p[1] == "max_drawdown_pct") maxDd = v;
+     }
+   GlobalVariableSet(ApexGV("RISK_MAX_LOT"), maxLot);
+   GlobalVariableSet(ApexGV("RISK_MAX_POS"), maxPos);
+   GlobalVariableSet(ApexGV("RISK_MAX_DD_PCT"), maxDd);
+  }
