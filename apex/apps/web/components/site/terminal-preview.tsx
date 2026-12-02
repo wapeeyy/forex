@@ -42,7 +42,7 @@ export function TerminalPreview() {
         <div className="flex items-center gap-2.5">
           <span className="text-xs text-subtle">EA</span>
           <StatusBadge state="PAUSED" />
-          <span className="hidden text-xs text-subtle sm:inline">confirmed by agent · 2s ago</span>
+          <span className="hidden text-xs text-subtle sm:inline">example state (demo)</span>
         </div>
         <div className="flex gap-1.5" aria-hidden>
           {[Play, Pause, Square].map((I, i) => (

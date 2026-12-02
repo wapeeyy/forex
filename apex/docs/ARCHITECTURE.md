@@ -175,11 +175,11 @@ Broker passwords: avoided entirely in the Mac/self-hosted model (the user logs i
 |---|---|---|
 | 1 | Repo structure, frontend setup, design system, homepage, responsive nav, public pages, API skeleton | **Done — see PHASE-1-REPORT.md** |
 | 2 | Supabase, auth, profiles, protected routes, schema, RLS + isolation tests | **Done (local Supabase stack) — see PHASE-2-REPORT.md; hosted project setup pending owner** |
-| 3 | Dashboard UI with labelled demo data | Next |
-| 4 | AUTO / INDICATOR / MANUAL interfaces | — |
-| 5 | Mac MT5 validation, read-only bridge, balance/equity/positions | — |
-| 6 | EA command system + confirmations | — |
-| 7 | Position management + risk engine | — |
-| 8 | Shared VPS workers | — |
-| 9 | Subscriptions + IB discount | — |
-| 10 | Security audit, tests, deployment; live trading gate | — |
+| 3 | Dashboard UI with labelled demo data | Done |
+| 4 | AUTO / INDICATOR / MANUAL interfaces | Done (execution disabled) |
+| 5 | Mac MT5 validation, read-only bridge | Done with simulator — MT5 untested |
+| 6 | EA command system + confirmations | Done with simulator — hook not approved |
+| 7 | Risk engine | Done with simulator |
+| 8 | Shared VPS workers | Mock only — no VPS |
+| 9 | Subscriptions + IB | Mock provider — prices pending owner |
+| 10 | Security audit + gate | Done — gate NOT READY |

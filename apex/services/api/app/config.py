@@ -31,10 +31,26 @@ class Settings(BaseSettings):
     payments_mode: str = "disabled"
     mock_payment_webhook_secret: str = ""
     webhook_tolerance_sec: int = 300
+    api_rate_limit_per_min: int = 300        # per client IP on /api/v1 (in-process; see SECURITY-AUDIT M-2)
+    max_body_bytes: int = 262_144
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+class UnsafeConfiguration(RuntimeError):
+    pass
+
+
+def check_startup_safety(s: "Settings") -> None:
+    """Refuse to run with configurations the Live Trading Gate has not approved."""
+    if s.live_trading_enabled:
+        raise UnsafeConfiguration("APEX_LIVE_TRADING_ENABLED=true is not allowed: the Live Trading Gate is NOT READY (docs/LIVE-TRADING-GATE.md)")
+    if s.env == "production" and s.payments_mode != "disabled":
+        raise UnsafeConfiguration("Mock payments cannot run in production (APEX_PAYMENTS_MODE must be 'disabled')")
+    if s.env == "production" and any(o.startswith("http://") for o in s.cors_origin_list):
+        raise UnsafeConfiguration("Production CORS origins must be https://")
 
 
 @lru_cache

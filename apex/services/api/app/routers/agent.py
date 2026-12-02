@@ -217,7 +217,7 @@ async def risk_limits(format: Literal["json", "lines"] = "json", authorization: 
     """Effective local ceilings for the terminal hook (enforced even when the cloud is unreachable)."""
     token = _token_from(authorization)
     db = Rest.service()
-    acc = await db.rpc("bridge_poll_commands", {"_token_hash": _hash(token), "_after_seq": 2**62})   # auth + account lookup only
+    acc = await db.rpc("bridge_account_for_token", {"_token_hash": _hash(token)})   # auth only, no side effects
     if not acc.get("ok"):
         _agent_fail(acc)
     limits = await db.rpc("effective_risk_limits", {"_account": acc["account_id"]}) or {}

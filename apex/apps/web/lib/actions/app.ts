@@ -128,7 +128,7 @@ export async function requestCommandAction(_: CommandState, fd: FormData): Promi
       : "The command could not be requested.";
     return { error: msg };
   }
-  revalidatePath("/app/auto");
+  // Refresh happens on the client after the action settles (see ea-controls.tsx) — revalidating here can leave the form stuck pending.
   return { ok: true, commandId: (data as { id: string }).id, message: "Requested. Waiting for the terminal to confirm — nothing has changed yet." };
 }
 
@@ -159,6 +159,6 @@ export async function submitIbAction(_: FormState, fd: FormData): Promise<FormSt
   const supabase = await createClient();
   const { error } = await supabase.rpc("submit_ib_verification", { _broker: broker, _account: account });
   if (error) return { error: error.code === "23505" ? "You already have a pending IB request." : "Could not submit the request.", values: { broker, account } };
-  revalidatePath("/app/billing");
+  // No revalidatePath here: re-rendering would unmount this form mid-transition (observed stuck pending state).
   return { ok: true, message: "Submitted. An administrator will verify your account in the broker's partner portal." };
 }

@@ -1,5 +1,6 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Field, SubmitButton } from "@/components/ui/form";
 import { submitIbAction } from "@/lib/actions/app";
@@ -7,6 +8,9 @@ import { initialState } from "@/lib/actions/state";
 
 export function IbForm({ disabled }: { disabled?: boolean }) {
   const [state, action] = useActionState(submitIbAction, initialState);
+  const router = useRouter();
+  // Refresh after the action has settled (not inside it), so the page can show the pending request.
+  useEffect(() => { if (state.ok) { const t = setTimeout(() => router.refresh(), 1500); return () => clearTimeout(t); } }, [state.ok, router]);
   if (state.ok) return <Alert tone="success">{state.message}</Alert>;
   return (
     <form action={action} noValidate className="grid gap-4">

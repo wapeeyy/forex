@@ -18,6 +18,8 @@ function CommandDialog({ accountId, type, label, login, danger }: { accountId: s
   const [key, setKey] = useState("");
   const [typed, setTyped] = useState("");
   const [state, action, pending] = useActionState<CommandState, FormData>(requestCommandAction, {});
+  const router = useRouter();
+  useEffect(() => { if (state.ok) router.refresh(); }, [state.ok, state.commandId, router]);
   const needTyped = type === "CLOSE_ALL";
   const expected = `CLOSE ALL ${login}`;
   return (

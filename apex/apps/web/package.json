@@ -9,7 +9,9 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "node tests/e2e/smoke.mjs"
+    "test:e2e": "node tests/e2e/smoke.mjs",
+    "test:e2e:phases": "node tests/e2e/phases.mjs",
+    "test:e2e:auth": "node tests/e2e/auth.mjs"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "1.2.12",
@@ -37,6 +39,9 @@
     "jsdom": "26.1.0",
     "tailwindcss": "4.1.18",
     "typescript": "5.9.3",
-    "vitest": "3.2.4"
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "postcss": "8.5.34"
   }
 }

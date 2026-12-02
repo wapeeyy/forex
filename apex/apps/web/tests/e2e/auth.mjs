@@ -91,14 +91,16 @@ try {
   page = await other.newPage();
   await page.goto(link);
   await page.waitForURL("**/app/dashboard?verified=1");
-  check(await page.getByText("Email verified").isVisible(), "verification link → dashboard (cross-device)");
+  await page.getByText("Email verified").waitFor();
+  check(true, "verification link → dashboard (cross-device)");
   check(sql(`select account_status from profiles p join auth.users u on u.id=p.id where u.email='${email}'`) === "ACTIVE", "profile ACTIVE after verification");
   await shot(page, "iphone-dashboard");
   await guest.close();
 
   // ---------- broker accounts ----------
   await page.goto(`${BASE}/app/accounts`);
-  check(await page.getByText("No trading accounts yet").isVisible(), "accounts: empty state");
+  await page.getByText("No trading accounts yet").waitFor();
+  check(true, "accounts: empty state");
   await page.fill("#brokerName", "Vantage"); await page.fill("#label", "Gold scalper");
   await page.fill("#number", "12ab"); await page.fill("#server", "VantageInternational-Demo");
   await page.getByRole("button", { name: "Add account" }).click();
