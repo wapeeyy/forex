@@ -1,7 +1,7 @@
 # Strategy-EA hook (v2)
 
 - Hook: `ApexEaHook.mqh` → salin ke `MQL5\Include\Apex\ApexEaHook.mqh`.
-- EA sedia ada: patch menunggu kelulusan dalam `ea/patches/` (lihat `ea/patches/README.md`).
+- EA sedia ada: `ea/WallStreet_SuperScalp_v1.6.mq5` sudah ada hook (patch 0001+0002 di-apply, lihat `ea/patches/README.md`).
 - EA baru: guna `ea/templates/ApexEA_Template.mq5` (lihat `ea/templates/README.md`).
 
 ## Aliran arahan (PAUSE / SAFE_STOP / RESUME)

@@ -1,7 +1,6 @@
-"""Static guarantees for the strategy-EA side: hook logic, the reusable template and the (unapplied) EA patches.
+"""Static guarantees for the strategy-EA side: hook logic, the reusable template and the strategy EA (patches 0001+0002 applied).
 MetaEditor is not available in CI — these checks complement a manual compile + demo test."""
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -11,8 +10,6 @@ ROOT = Path(__file__).resolve().parents[4]          # repo root (contains apex/ 
 HOOK_RAW = (ROOT / "apex" / "bridge" / "mql5" / "ApexEaHook.mqh").read_text()
 EA_PATH = ROOT / "ea" / "WallStreet_SuperScalp_v1.6.mq5"
 TEMPLATE = ROOT / "ea" / "templates" / "ApexEA_Template.mq5"
-PATCH1 = ROOT / "ea" / "patches" / "0001-apex-hook-entry-gate.patch"
-PATCH2 = ROOT / "ea" / "patches" / "0002-remove-legacy-web-panel.patch"
 
 ENTRY = re.compile(r"\b(OrderSend|OrderSendAsync|trade\.(?:Buy|Sell|BuyLimit|SellLimit|BuyStop|SellStop|OrderOpen|PositionOpen))\s*\(")
 FUNC = re.compile(r"^[A-Za-z_][\w<>&\* \t]*[ \t]+\**([A-Za-z_]\w*)\s*\([^;\n]*$", re.M)
@@ -46,19 +43,6 @@ def ungated_entries(code: str) -> list[str]:
     return bad
 
 
-@pytest.fixture(scope="module")
-def patched(tmp_path_factory):
-    d = tmp_path_factory.mktemp("ea")
-    (d / "ea").mkdir()
-    shutil.copy(EA_PATH, d / "ea" / EA_PATH.name)
-    subprocess.run(["git", "apply", str(PATCH1)], cwd=d, check=True)
-    p1 = (d / "ea" / EA_PATH.name).read_text()
-    subprocess.run(["git", "apply", str(PATCH2)], cwd=d, check=True)
-    p2 = (d / "ea" / EA_PATH.name).read_text()
-    return p1, p2
-
-
-# ---------------- hook ----------------
 def test_hook_has_no_trading_calls():
     code = strip(HOOK_RAW)
     for f in ["OrderSend", "CTrade", "PositionClose", "OrderDelete", "TRADE_ACTION_", "PositionModify", "OrderModify"]:
@@ -108,34 +92,40 @@ def test_gate_detector_catches_an_ungated_entry():
 # ---------------- existing EA ----------------
 def test_ea_defaults_and_header():
     ea = EA_PATH.read_text()
-    assert "input bool     UseWebPanel         = false;" in ea and "input bool     UseTelegram         = false;" in ea
+    assert "input bool     UseTelegram         = false;" in ea and "UseWebPanel" not in ea
     assert "Paatik Apex EA v1.6 - (c) Paatik Worldwide" in ea and "berdasarkan WallStreet Ultra" not in ea
 
 
-def test_ea_order_logic_unchanged_until_owner_approves():
-    ea = EA_PATH.read_text()
-    assert "ApexEaHook" not in ea                       # patches are proposals (ea/patches/README.md)
-    assert ungated_entries(ea) != []                    # → still ungated today; documented, not hidden
-
-
-def test_patch1_gates_every_entry_and_wires_hook(patched):
-    p1, _ = patched
-    f = functions(strip(p1))
-    assert "#include <Apex\\ApexEaHook.mqh>" in p1
-    assert "ApexHookInit(" in f["OnInit"] and "ApexHookTick();" in f["OnTick"] and "ApexHookTick();" in f["OnTimer"]
+def test_ea_includes_hook_and_gates_every_entry():
+    """Patches 0001 + 0002 are applied (owner-approved): hook wired, every entry gated, legacy panel gone."""
+    raw = EA_PATH.read_text()
+    f = functions(strip(raw))
+    assert "#include <Apex\\ApexEaHook.mqh>" in raw and '#define APEX_EA_ID "PAATIK_APEX_SCALP_16"' in raw
+    assert "ApexHookInit(APEX_EA_ID, MagicScalp);" in f["OnInit"]
+    assert "ApexHookTick();" in f["OnTick"] and "ApexHookTick();" in f["OnTimer"]
     assert f["OnTick"].index("ApexHookTick();") < f["OnTick"].index("DayRollover();")
     assert "if(ApexSafeStopActive()) pendingDir = 0;" in f["OnTick"]
-    assert ENTRY.findall(strip(p1)) and ungated_entries(p1) == []
-    web = f["WebExec"]
-    assert web.index("if(InpApexControl)") < web.index("WebOpen(") and "return;" in web[: web.index("WebOpen(")]
-    # protective management untouched: CloseAll / ManageScalpBasket identical to the original
-    orig = functions(strip(EA_PATH.read_text()))
+    entries = ENTRY.findall(strip(raw))
+    assert entries and ungated_entries(raw) == [], ungated_entries(raw)
+    assert "ApexEntriesAllowed(lot, why)" in f["OpenScalpLayer"]
+
+
+def test_ea_legacy_web_panel_and_web_pause_removed():
+    ea = EA_PATH.read_text()
+    for s in ("/api/ea/sync", "WebOpen", "WebClose", "WebExec", "WebSync", "UseWebPanel", "WebAllowTrade",
+              "webPaused", "WebGV(", "Auto-entri dijeda dari web"):
+        assert s not in ea, s
+    # only a one-time cleanup of the stale GlobalVariable remains (delete, never read)
+    assert '_WEB_PAUSE");' in ea and "GlobalVariableGet(" not in ea[ea.index("_WEB_PAUSE") - 200: ea.index("_WEB_PAUSE")]
+
+
+def test_ea_protective_management_identical_to_pre_patch():
+    """CloseAll / basket management must be byte-identical to the version before the patches (commit 19933cc)."""
+    try:
+        old = subprocess.run(["git", "show", "19933cc:ea/WallStreet_SuperScalp_v1.6.mq5"], cwd=ROOT,
+                             capture_output=True, text=True, check=True).stdout
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        pytest.skip("git history not available")
+    f, o = functions(strip(EA_PATH.read_text())), functions(strip(old))
     for fn in ("CloseAll", "ManageScalpBasket", "CloseBasket", "SendClose", "SendModify", "CheckDailyLimits"):
-        assert f[fn] == orig[fn], fn
-
-
-def test_patch2_removes_legacy_web_panel(patched):
-    _, p2 = patched
-    for s in ("/api/ea/sync", "WebOpen", "WebClose", "WebExec", "WebSync", "UseWebPanel", "WebAllowTrade", "webPaused"):
-        assert s not in p2, s
-    assert ungated_entries(p2) == [] and "ApexEntriesAllowed(lot, why)" in p2
+        assert f[fn] == o[fn], fn

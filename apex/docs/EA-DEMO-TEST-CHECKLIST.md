@@ -5,7 +5,7 @@
 ## Setup
 - [ ] Account type in MT5 = **Demo** (title bar / Navigator). Note login + server.
 - [ ] Copy `apex/bridge/mql5/ApexEaHook.mqh` → `MQL5\Include\Apex\`; copy `ApexBridgeCommon.mqh`, `ApexCommands.mqh`, `ApexBridgeControl.mq5` → `MQL5\Experts\Apex\`.
-- [ ] Apply `ea/patches/0001-…patch` (and 0002 if approved) to a **copy** of the EA, compile both in MetaEditor: **0 errors**.
+- [ ] Copy `ApexEaHook.mqh` to `MQL5\Include\Apex\`, compile `WallStreet_SuperScalp_v1.6.mq5` (hook already wired) and `ApexBridgeControl.mq5` in MetaEditor: **0 errors**.
 - [ ] Tools → Options → Expert Advisors → allow WebRequest for the APEX API URL.
 - [ ] Chart 1: `ApexBridgeControl` (InpApiUrl, InpAgentToken from the app, **InpEnableCommands = true**). Chart 2: the EA (`InpApexControl = true`).
 - [ ] Experts log shows `APEX hook-2.0 aktif` and the app shows the account **RUNNING** with fresh heartbeat and "hook active".
@@ -35,6 +35,6 @@
 - [ ] Remove the EA (keep the bridge) → send PAUSE → after ~30 s the command shows **FAILED – EA did not apply it**, never Confirmed.
 
 ## 6. Legacy panel
-- [ ] With 0001: a BUY/SELL/CLOSE from the old website is refused (`DITOLAK - EA dikawal APEX`). With 0002: no `/api/ea/sync` requests in the log.
+- [ ] Legacy web panel is gone: no `/api/ea/sync` requests in the Experts log; an old `WSS_<login>_WEB_PAUSE` GlobalVariable is deleted on start (F3 list).
 
 Record: date, MT5 build, demo login, screenshots of the app history + Experts log for each step.

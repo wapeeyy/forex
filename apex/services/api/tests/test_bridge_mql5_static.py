@@ -86,9 +86,10 @@ def test_hook_only_gates_entries():
     assert "PositionsTotal()" in HOOK and "OrdersTotal()" in HOOK   # reads only
 
 
-def test_owner_ea_unchanged_marker():
+def test_owner_ea_includes_hook_owner_approved():
+    """Owner approved patches 0001+0002: the EA includes the hook; the hook itself still has no trading calls."""
     ea = (D.parents[2] / "ea" / "WallStreet_SuperScalp_v1.6.mq5").read_text(errors="ignore")
-    assert "ApexEaHook" not in ea and "APEX_" not in ea
+    assert "#include <Apex\\ApexEaHook.mqh>" in ea and "ApexEntriesAllowed(lot, why)" in ea
 
 
 def test_risk_sync_keeps_last_values_offline_and_feeds_hook():

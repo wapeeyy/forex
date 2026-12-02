@@ -78,6 +78,9 @@
 #property copyright "(c) Paatik Worldwide"
 #property version   "1.60"
 #include <Trade\Trade.mqh>
+//--- APEX control hook (PAUSE / SAFE_STOP / RESUME). JANGAN buang - lihat ea/templates/README.md
+#include <Apex\ApexEaHook.mqh>
+#define APEX_EA_ID "PAATIK_APEX_SCALP_16"
 
 CTrade trade;   // scalp
 
@@ -362,13 +365,7 @@ input bool     TgOnWarn            = true;    // Amaran (permintaan server, pemu
 input bool     TgDailySummary      = true;    // Ringkasan harian pada waktu tutup (04:30 MY)
 input bool     TgScreenshot        = true;    // Sertakan gambar chart (entri L1 & basket tutup)
 
-//=== 15. Panel Web (v1.5) ===
-input group "=== 15. Panel Web (v1.5) ==="
-input bool     UseWebPanel         = false;   // Panel web lama (/api/ea/sync) - OFF; APEX mengawal EA ini
-input string   WebURL              = "";      // Alamat website, cth https://forex-panel.nama.workers.dev
-input string   WebKey              = "";      // Kunci rahsia = EA_KEY di Cloudflare (JANGAN kongsi screenshot)
-input int      WebSyncSec          = 3;       // Hantar status & semak arahan setiap x saat (min 2)
-input bool     WebAllowTrade       = true;    // Benarkan arahan BUY/SELL/TUTUP dari website
+//=== 15. Panel Web (v1.5) - DIBUANG: EA dikawal APEX sahaja ===
 
 int LayerCap() { return MathMax(1, MathMin(MaxScalpLayers, 6)); }
 // v1.2: bilangan layer yang menentukan jarak SL basket
@@ -845,7 +842,6 @@ int TgIcon(int kind)
 // teks biasa (di-escape) dengan ikon ikut jenis
 void TgEvent(int kind, string text, bool photo = false)
 {
-   WebEventTg(kind, text, false);   // v1.5
    if(kind == 0 || !UseTelegram || !TgKindOn(kind)) return;
    TgEnqueue(Emo(TgIcon(kind)) + " <b>" + HtmlEsc(_Symbol) + "</b> | " + HtmlEsc(text), photo);
 }
@@ -853,7 +849,6 @@ void TgEvent(int kind, string text, bool photo = false)
 // teks HTML siap (pemanggil bertanggungjawab escape)
 void TgEventHtml(int kind, string html, bool photo = false)
 {
-   WebEventTg(kind, html, true);    // v1.5
    if(kind == 0 || !UseTelegram || !TgKindOn(kind)) return;
    TgEnqueue(html, photo);
 }
@@ -952,375 +947,14 @@ void CheckSignalAlert()
    double px = (s == 1) ? SymbolInfoDouble(_Symbol, SYMBOL_ASK) : SymbolInfoDouble(_Symbol, SYMBOL_BID);
    Notify("ISYARAT " + (s == 1 ? "BUY" : "SELL") + " @ " + Px(px) + " | skor " + IntegerToString(lastSigScore) +
           " (" + lastSigTrig + ")" + bTxt + note, (s == 1) ? SoundBuy : SoundSell, TG_SIGNAL);
-   WebEventAdd("signal", s, px, (s == 1 ? "BUY" : "SELL") + string(" @ ") + Px(px) + " | skor " +
-               IntegerToString(lastSigScore) + " (" + lastSigTrig + ")" + bTxt + note, WebSignalPlan(s, px));   // v1.5/v1.6
-}
-
-//+------------------------------------------------------------------+
-//| v1.5: PANEL WEB                                                  |
-//|  - Setiap WebSyncSec saat: hantar status + event ke website,     |
-//|    ambil arahan (BUY / SELL / TUTUP / JEDA) dan laksanakan.      |
-//|  - Arahan BUY/SELL buka L1 guna lot, SL & layer EA sendiri.      |
-//|  - Gagal sambung -> dagangan EA berjalan seperti biasa.          |
-//+------------------------------------------------------------------+
-string   webEvQ[];
-string   webAckQ[];
-ulong    webNextMs = 0;
-int      webFails = 0;
-bool     webUrlWarned = false;
-bool     webCfgWarned = false;
-bool     webPaused = false;        // auto-entri dijeda dari web (disimpan)
-long     webLastCmd = 0;           // id arahan terakhir dilaksana (disimpan)
-int      sigScoreW = 0;            // skor isyarat semasa BuildPlan (untuk web)
-string   sigTrigW = "";
-
-string WebGV(string suffix) { return "WSS_" + IntegerToString((long)AccountInfoInteger(ACCOUNT_LOGIN)) + "_WEB_" + suffix; }
-
-bool WebReady()
-{
-   if(!UseWebPanel || !AlertsActive()) return false;
-   if(WebURL == "" || WebKey == "")
-   {
-      if(!webCfgWarned) { webCfgWarned = true; Print("Panel Web: isi WebURL dan WebKey dalam tab Inputs."); }
-      return false;
-   }
-   return true;
-}
-
-string JEsc(string s)
-{
-   StringReplace(s, "\\", "\\\\");
-   StringReplace(s, "\"", "\\\"");
-   StringReplace(s, "\r", "");
-   StringReplace(s, "\n", "\\n");
-   StringReplace(s, "\t", " ");
-   return s;
-}
-
-string JNum(double v, int d)
-{
-   if(!MathIsValidNumber(v)) return "0";
-   return DoubleToString(v, d);
-}
-
-string StripHtml(string s)
-{
-   string r = "";
-   bool tag = false;
-   int n = StringLen(s);
-   for(int i = 0; i < n; i++)
-   {
-      ushort c = StringGetCharacter(s, i);
-      if(c == '<') { tag = true; continue; }
-      if(c == '>') { tag = false; continue; }
-      if(!tag) r += ShortToString(c);
-   }
-   StringReplace(r, "&lt;", "<");
-   StringReplace(r, "&gt;", ">");
-   StringReplace(r, "&amp;", "&");
-   return r;
-}
-
-void WebEventAdd(string kind, int dir, double price, string text, string dataJson = "")
-{
-   if(!UseWebPanel || !AlertsActive()) return;
-   int n = ArraySize(webEvQ);
-   if(n >= 100)   // barisan penuh (website lama tak dapat dihubungi): buang paling lama
-   {
-      for(int k = 0; k < n - 1; k++) webEvQ[k] = webEvQ[k + 1];
-      n--;
-   }
-   ArrayResize(webEvQ, n + 1);
-   webEvQ[n] = "{\"t\":" + IntegerToString((long)TimeGMT()) + ",\"kind\":\"" + kind + "\",\"dir\":" + IntegerToString(dir) +
-               ",\"price\":" + JNum(price, _Digits) + ",\"text\":\"" + JEsc(text) + "\"" +
-               (dataJson != "" ? ",\"data\":" + dataJson : "") + "}";
-}
-
-// semua notifikasi Telegram juga dihantar ke web (tanpa bergantung pada tetapan Telegram)
-void WebEventTg(int kind, string text, bool isHtml)
-{
-   if(kind == 0 || kind == TG_SIGNAL) return;   // isyarat dihantar sendiri (dengan arah & harga)
-   string k = "info";
-   switch(kind)
-   {
-      case TG_ENTRY:   k = "entry";   break;
-      case TG_LAYER:   k = "layer";   break;
-      case TG_TRAIL:   k = "trail";   break;
-      case TG_CLOSE:   k = "close";   break;
-      case TG_CYCLE:   k = "cycle";   break;
-      case TG_WARN:    k = "warn";    break;
-      case TG_START:   k = "start";   break;
-      case TG_SUMMARY: k = "summary"; break;
-   }
-   string t = isHtml ? StripHtml(text) : text;
-   int dir = 0;
-   if(StringFind(t, "BUY") >= 0 && StringFind(t, "SELL") < 0) dir = 1;
-   if(StringFind(t, "SELL") >= 0 && StringFind(t, "BUY") < 0) dir = -1;
-   WebEventAdd(k, dir, 0, t);
-}
-
-// v1.6: pelan dagangan isyarat (sama seperti L1 EA): SL basket, TP 2xATR, trailing rapat, mod counter, henti masa
-string WebSignalPlan(int dir, double px)
-{
-   double atr5 = ReadATR5();
-   if(atr5 <= 0 || px <= 0) return "";
-   double planGrid = 0.5 * (GridMinPips + GridMaxPips) * GridPip();
-   int    nFit     = FitLayers(DayBaseLot(), atr5, planGrid);
-   double ms       = MinStopDist();
-   double slDist   = MathMax(Scalp_SL_ATR * atr5 + (SLPlanN(MathMax(nFit, 1)) - 1) * planGrid, ms * 1.2);
-   double tpDist   = MathMax(Scalp_TP_ATR * atr5, ms * 1.2);
-   double sl = (dir == 1) ? px - slDist : px + slDist;
-   double tp = (dir == 1) ? px + tpDist : px - tpDist;
-   double adx[];
-   double adxV = GetBuf(h_adx_m15, 1, 1, adx) ? adx[0] : 0;
-   return "{\"entry\":" + JNum(px, _Digits) + ",\"sl\":" + JNum(sl, _Digits) + ",\"tp\":" + JNum(tp, _Digits) +
-          ",\"atr\":" + JNum(atr5, _Digits + 1) + ",\"pip\":" + JNum(GetPip(), 5) +
-          ",\"ts\":" + JNum(UseTightTrail ? TightStartPips : 0, 1) + ",\"td\":" + JNum(TightDistPips, 1) +
-          ",\"tda\":" + JNum(TightDistUseATR ? TightDistATR : 0, 3) +
-          ",\"cnt\":" + JNum(UseCounterMode ? CounterSL_ATR : 0, 2) +
-          ",\"tmax\":" + IntegerToString(UseLossTimeStop ? MaxBasketLossMinutes : 0) +
-          ",\"trig\":\"" + JEsc(lastSigTrig) + "\",\"score\":" + IntegerToString(lastSigScore) +
-          ",\"m5\":" + IntegerToString(M5Trend()) + ",\"m15\":" + IntegerToString(MTFTrend()) + ",\"h1\":" + IntegerToString(H1Trend()) +
-          ",\"adx\":" + JNum(adxV, 1) + "}";
-}
-
-void WebAck(long id, bool ok, string msg)
-{
-   int n = ArraySize(webAckQ);
-   ArrayResize(webAckQ, n + 1);
-   webAckQ[n] = "{\"id\":" + IntegerToString(id) + ",\"ok\":" + (ok ? "true" : "false") + ",\"msg\":\"" + JEsc(msg) + "\"}";
-}
-
-string WebBasketJson(ENUM_POSITION_TYPE type)
-{
-   BasketInfo b;
-   if(!ScanBasket(type, b)) return "";
-   int d = (type == POSITION_TYPE_BUY) ? 0 : 1;
-   double sl = basketSL[d];
-   if(sl <= 0) sl = GetAnySL(type);
-   return "{\"d\":" + (d == 0 ? "1" : "-1") + ",\"n\":" + IntegerToString(b.count) + ",\"lot\":" + JNum(b.volume, 2) +
-          ",\"avg\":" + JNum(b.avg, _Digits) + ",\"pl\":" + JNum(b.profit, 2) + ",\"sl\":" + JNum(sl, _Digits) +
-          ",\"tp\":" + JNum(basketTP[d], _Digits) + "}";
-}
-
-string WebStatusJson()
-{
-   UpdateSignalState();   // pastikan pelan isyarat terkini walaupun dashboard dimatikan
-   double dcap = DayCapital();
-   double eq   = CurEquity();
-   string lk   = weekLocked ? "MINGGU" : (dayLocked ? "HARI" : "");
-
-   string sig = "null";
-   if(sigDir != 0)
-   {
-      int  age   = (int)MathMax(0.0, (double)(TimeCurrent() - (sigBarTime + 60)));
-      bool valid = (age <= SignalValidMin * 60 && PendingStillValid(sigDir));
-      sig = "{\"dir\":" + IntegerToString(sigDir) + ",\"age\":" + IntegerToString(age) + ",\"valid\":" + (valid ? "true" : "false") +
-            ",\"entry\":" + JNum(sigEntry, _Digits) + ",\"tp\":" + JNum(sigTP, _Digits) + ",\"sl\":" + JNum(sigSL, _Digits) +
-            ",\"slb\":" + JNum(sigSLBasket, _Digits) + ",\"score\":" + IntegerToString(sigScoreW) +
-            ",\"trig\":\"" + JEsc(sigFromPending ? "COUNTER" : sigTrigW) + "\"}";
-   }
-
-   string bk = "";
-   string jb = WebBasketJson(POSITION_TYPE_BUY);
-   string js = WebBasketJson(POSITION_TYPE_SELL);
-   if(jb != "") bk = jb;
-   if(js != "") bk += (bk != "" ? "," : "") + js;
-
-   return "{\"v\":\"1.6\",\"sym\":\"" + JEsc(_Symbol) + "\",\"dg\":" + IntegerToString(_Digits) +
-          ",\"cur\":\"" + JEsc(AccountInfoString(ACCOUNT_CURRENCY)) + "\"" +
-          ",\"bid\":" + JNum(SymbolInfoDouble(_Symbol, SYMBOL_BID), _Digits) +
-          ",\"ask\":" + JNum(SymbolInfoDouble(_Symbol, SYMBOL_ASK), _Digits) +
-          ",\"spr\":" + IntegerToString((int)SymbolInfoInteger(_Symbol, SYMBOL_SPREAD)) +
-          ",\"bal\":" + JNum(AccountInfoDouble(ACCOUNT_BALANCE), 2) + ",\"eq\":" + JNum(eq, 2) +
-          ",\"dcap\":" + JNum(dcap, 2) + ",\"dpl\":" + JNum(dcap > 0 ? eq - dcap : 0, 2) +
-          ",\"cyc\":" + IntegerToString(cycleNo) +
-          ",\"sch\":\"" + JEsc(ScheduleText(ScheduleState())) + "\",\"lock\":\"" + lk + "\"" +
-          ",\"block\":\"" + JEsc(blockReason) + "\",\"news\":\"" + JEsc(newsBlocked ? newsInfo : "-") + "\"" +
-          ",\"paused\":" + (webPaused ? "true" : "false") +
-          ",\"tmy\":\"" + TimeToString(MYNow(), TIME_DATE | TIME_MINUTES) + "\"" +
-          ",\"tr\":{\"m5\":" + IntegerToString(M5Trend()) + ",\"m15\":" + IntegerToString(MTFTrend()) + ",\"h1\":" + IntegerToString(H1Trend()) + "}" +
-          ",\"sig\":" + sig + ",\"bk\":[" + bk + "]}";
-}
-
-//--- arahan dari web
-bool WebOpen(bool isBuy, string &msg)
-{
-   if(dayLocked || weekLocked)                       { msg = "EA berhenti: had harian/mingguan dicapai"; return false; }
-   if(cycleClosing)                                  { msg = "EA sedang kunci kitaran - cuba sebentar lagi"; return false; }
-   if(ScheduleState() == 2)                          { msg = "Waktu tutup (rollover) - tiada entri"; return false; }
-   if(basketEndSeen[0] > 0 || basketEndSeen[1] > 0)  { msg = "EA sedang rekod basket yang baru tutup - cuba lagi"; return false; }
-   BasketInfo bb, bs;
-   if(ScanBasket(POSITION_TYPE_BUY, bb) || ScanBasket(POSITION_TYPE_SELL, bs))
-   { msg = "Basket sudah terbuka - tutup dulu sebelum buka yang baru"; return false; }
-   if(!ReqAllowed(REQ_OPEN))                         { msg = blockReason; return false; }
-
-   double atr5 = ReadATR5();
-   if(atr5 <= 0) { msg = "Data ATR M5 belum sedia"; return false; }
-
-   string fw = "";
-   bool fok = FiltersCheck(fw);
-   if(!fok && StringFind(fw, "Spread") == 0) { msg = fw + " - entri dibatalkan"; return false; }
-
-   double planGrid = 0.5 * (GridMinPips + GridMaxPips) * GridPip();
-   entryScore = 0;
-   entryTrig  = "WEB";
-   string before = blockReason;
-   blockReason = "";
-   if(!OpenScalpLayer(isBuy, 0, atr5, planGrid))
-   {
-      msg = (blockReason != "") ? blockReason : ("Order ditolak: " + IntegerToString((int)trade.ResultRetcode()) + " " +
-                                                 trade.ResultRetcodeDescription());
-      if(blockReason == "") blockReason = before;
-      return false;
-   }
-   blockReason = before;
-   pendingDir = 0;
-   counterMode[0] = counterMode[1] = false;
-   msg = "L1 " + (isBuy ? "BUY " : "SELL ") + DoubleToString(trade.ResultVolume(), 2) + " lot @ " + Px(trade.ResultPrice()) +
-         (fok ? "" : " | amaran: " + fw);
-   return true;
-}
-
-bool WebClose(int which, string &msg)   // 0 = BUY, 1 = SELL, 2 = semua
-{
-   if(TimeCurrent() < closePauseUntil)
-   { msg = "Penutupan dijeda " + IntegerToString((int)(closePauseUntil - TimeCurrent())) + " s (ralat server tadi)"; return false; }
-   BasketInfo bb, bs;
-   bool hB = ScanBasket(POSITION_TYPE_BUY, bb);
-   bool hS = ScanBasket(POSITION_TYPE_SELL, bs);
-   bool wantB = (which != 1 && hB), wantS = (which != 0 && hS);
-   if(!wantB && !wantS) { msg = "Tiada posisi untuk ditutup"; return true; }
-
-   double pl = (wantB ? bb.profit : 0) + (wantS ? bs.profit : 0);
-   if(wantB) closeReason[0] = "Tutup dari web";
-   if(wantS) closeReason[1] = "Tutup dari web";
-   if(which == 2)      CloseAll();
-   else if(which == 0) CloseBasket(POSITION_TYPE_BUY);
-   else                CloseBasket(POSITION_TYPE_SELL);
-
-   bool leftB = wantB && ScanBasket(POSITION_TYPE_BUY, bb);
-   bool leftS = wantS && ScanBasket(POSITION_TYPE_SELL, bs);
-   if(leftB || leftS)
-   {
-      msg = "Sebahagian posisi gagal ditutup (" + IntegerToString((int)trade.ResultRetcode()) + " " +
-            trade.ResultRetcodeDescription() + "). EA akan cuba lagi jika arahan dihantar semula.";
-      return false;
-   }
-   msg = "Ditutup | anggaran P/L " + (pl >= 0 ? "+" : "") + DoubleToString(pl, 2) + " " + AccountInfoString(ACCOUNT_CURRENCY);
-   return true;
-}
-
-void WebExec(long id, string type)
-{
-   string msg = "";
-   bool ok = false;
-   bool tradeCmd = (type == "BUY" || type == "SELL" || StringFind(type, "CLOSE_") == 0);
-   if(tradeCmd && !WebAllowTrade) { WebAck(id, false, "WebAllowTrade = false dalam input EA"); return; }
-
-   if(type == "BUY")             ok = WebOpen(true, msg);
-   else if(type == "SELL")       ok = WebOpen(false, msg);
-   else if(type == "CLOSE_BUY")  ok = WebClose(0, msg);
-   else if(type == "CLOSE_SELL") ok = WebClose(1, msg);
-   else if(type == "CLOSE_ALL")  ok = WebClose(2, msg);
-   else if(type == "PAUSE" || type == "RESUME")
-   {
-      webPaused = (type == "PAUSE");
-      GlobalVariableSet(WebGV("PAUSE"), webPaused ? 1 : 0);
-      ok  = true;
-      msg = webPaused ? "Auto-entri dijeda. Basket sedia ada masih diurus." : "Auto-entri disambung.";
-   }
-   else msg = "Arahan tidak dikenali: " + type;
-
-   Print("PANEL WEB: arahan #", id, " ", type, " -> ", ok ? "OK" : "GAGAL", " | ", msg);
-   WebAck(id, ok, msg);
-}
-
-void WebSync()
-{
-   if(!WebReady()) return;
-   ulong now = GetTickCount64();
-   if(now < webNextMs) return;
-   int gap = MathMax(WebSyncSec, 2) * 1000;
-   webNextMs = now + (ulong)gap;
-
-   int nEv  = ArraySize(webEvQ);
-   int nAck = ArraySize(webAckQ);
-   string ev = "", ak = "";
-   for(int i = 0; i < nEv; i++)  ev += (i > 0 ? "," : "") + webEvQ[i];
-   for(int i = 0; i < nAck; i++) ak += (i > 0 ? "," : "") + webAckQ[i];
-   string body = "{\"after\":" + IntegerToString(webLastCmd) + ",\"status\":" + WebStatusJson() +
-                 ",\"events\":[" + ev + "],\"acks\":[" + ak + "]}";
-
-   uchar u[];
-   int n = Utf8Bytes(body, u);
-   char data[];
-   ArrayResize(data, n);
-   for(int i = 0; i < n; i++) data[i] = (char)u[i];
-   char result[];
-   string rh = "";
-   string url = WebURL;
-   if(StringLen(url) > 0 && StringGetCharacter(url, StringLen(url) - 1) == '/') url = StringSubstr(url, 0, StringLen(url) - 1);
-   ResetLastError();
-   int code = WebRequest("POST", url + "/api/ea/sync", "Content-Type: application/json\r\nX-EA-Key: " + WebKey + "\r\n",
-                         2500, data, result, rh);
-   if(code != 200)
-   {
-      webFails++;
-      webNextMs = GetTickCount64() + (ulong)MathMin(gap * (1 + webFails), 30000);   // sambungan gagal: perlahankan
-      if(code == -1)
-      {
-         int err = GetLastError();
-         if(err == 4014 && !webUrlWarned)
-         {
-            webUrlWarned = true;
-            Print("Panel Web: benarkan WebRequest untuk ", url, " (Tools > Options > Expert Advisors)");
-         }
-         else if(err != 4014 && webFails % 20 == 1) Print("Panel Web: gagal sambung (ralat ", err, ")");
-      }
-      else if(code == 401 && webFails % 20 == 1) Print("Panel Web 401: WebKey tidak sama dengan EA_KEY di Cloudflare.");
-      else if(webFails % 20 == 1) Print("Panel Web HTTP ", code);
-      return;
-   }
-   if(webFails > 0) Print("Panel Web: bersambung semula.");
-   webFails = 0;
-
-   // buang event & jawapan yang sudah dihantar (yang baru masuk semasa hantar dikekalkan)
-   int left = ArraySize(webEvQ) - nEv;
-   for(int i = 0; i < left; i++) webEvQ[i] = webEvQ[nEv + i];
-   ArrayResize(webEvQ, MathMax(left, 0));
-   left = ArraySize(webAckQ) - nAck;
-   for(int i = 0; i < left; i++) webAckQ[i] = webAckQ[nAck + i];
-   ArrayResize(webAckQ, MathMax(left, 0));
-
-   int rn = ArraySize(result);
-   uchar ru[];
-   ArrayResize(ru, rn);
-   for(int i = 0; i < rn; i++) ru[i] = (uchar)result[i];
-   string resp = CharArrayToString(ru, 0, WHOLE_ARRAY, CP_UTF8);
-   string lines[];
-   int nl = StringSplit(resp, '\n', lines);
-   for(int i = 0; i < nl; i++)
-   {
-      string p[];
-      if(StringSplit(lines[i], '|', p) < 3 || p[0] != "CMD") continue;
-      long id = StringToInteger(p[1]);
-      string type = p[2];
-      StringTrimRight(type);
-      if(id <= webLastCmd) continue;   // sudah dilaksana (elak buka dua kali)
-      webLastCmd = id;
-      GlobalVariableSet(WebGV("CMD"), (double)webLastCmd);
-      WebExec(id, type);
-   }
-   if(ArraySize(webAckQ) > 0) webNextMs = GetTickCount64() + 200;   // hantar keputusan arahan segera
 }
 
 void OnTimer()
 {
+   ApexHookTick();        // APEX: JANGAN buang
    ProcessSound();
    ProcessTelegram();     // v1.1
    CheckDailySummary();   // v1.1
-   WebSync();             // v1.5
 }
 
 //+------------------------------------------------------------------+
@@ -1669,6 +1303,9 @@ double WeekCapital()
 int OnInit()
 {
    SetupTrader(trade, MagicScalp);
+   ApexHookInit(APEX_EA_ID, MagicScalp);   // APEX: JANGAN buang
+   // Panel web lama sudah dibuang: padam GlobalVariable jeda lama supaya tiada sisa (APEX sahaja yang mengawal entri).
+   GlobalVariableDel("WSS_" + IntegerToString((long)AccountInfoInteger(ACCOUNT_LOGIN)) + "_WEB_PAUSE");
 
    h_ma9_m1   = iMA(_Symbol, PERIOD_M1,  MA_Fast, 0, MODE_EMA, PRICE_CLOSE);
    h_ma21_m1  = iMA(_Symbol, PERIOD_M1,  MA_Slow, 0, MODE_EMA, PRICE_CLOSE);
@@ -1720,12 +1357,6 @@ int OnInit()
    alertBarBuy = 0; alertBarSell = 0;
    sndLeft = 0;
    if(AlertsActive()) EventSetMillisecondTimer(250);
-
-   // v1.5: panel web
-   webPaused  = GlobalVariableCheck(WebGV("PAUSE")) && GlobalVariableGet(WebGV("PAUSE")) > 0.5;
-   webLastCmd = GlobalVariableCheck(WebGV("CMD")) ? (long)GlobalVariableGet(WebGV("CMD")) : 0;
-   webNextMs  = 0;
-   if(UseWebPanel && webPaused) Print("Panel Web: auto-entri masih DIJEDA (tekan Sambung di website).");
 
    if(AccountInfoInteger(ACCOUNT_MARGIN_MODE) == ACCOUNT_MARGIN_MODE_RETAIL_NETTING)
       Print("AMARAN: Akaun NETTING. EA direka untuk akaun HEDGING (layer akan digabung).");
@@ -2688,6 +2319,13 @@ bool OpenScalpLayer(bool isBuy, int layers, double atr5, double planGrid)
       return false;
    }
 
+   if(!ApexEntriesAllowed(lot, why))          // APEX gate: PAUSE / SAFE_STOP / fail-safe (JANGAN buang)
+   {
+      blockReason = why;
+      nextOpenAllowed = TimeCurrent() + BlockPauseSec;
+      return false;
+   }
+
    string cmt = (isBuy ? "S Buy L" : "S Sell L") + IntegerToString(layers + 1);
    ReqCount();
    bool ok = isBuy ? trade.Buy(lot, _Symbol, 0, N(hsl), N(tp), cmt)
@@ -2823,7 +2461,6 @@ void ScalpLogic()
    if(!hasB && !hasS)
    {
       if(!canOpen) return;
-      if(webPaused) { blockReason = "Auto-entri dijeda dari web"; return; }   // v1.5
 
       int  entrySig    = sig;
       bool fromPending = false;
@@ -3488,8 +3125,6 @@ void BuildPlan(int dir, datetime barT)
 
    sigDir      = dir;
    sigBarTime  = barT;
-   sigScoreW   = lastSigScore;   // v1.5
-   sigTrigW    = lastSigTrig;
    sigEntry    = entry;
    sigATR      = atr5;
    sigTP       = (dir == 1) ? entry + tpDist : entry - tpDist;
@@ -4124,7 +3759,8 @@ void UpdateDashboard()
    int   off = ServerOffsetHours();
 
    dashRow = 0;
-   DashAdd("WallStreet SUPER SCALP v1.6" + string(UseWebPanel ? (webFails == 0 ? "  | WEB OK" : "  | WEB GAGAL") : ""), clrGold);
+   DashAdd("Paatik Apex EA v1.6", clrGold);
+   DashAdd(ApexStatusText(), ApexPaused() || g_apexReason != "" ? clrOrange : clrLimeGreen);
    DashAdd("Status: " + st, stClr);
    DashAdd("Waktu MY " + TimeToString(MYNow(), TIME_MINUTES) + " | server GMT" + (off >= 0 ? "+" : "") +
            IntegerToString(off) + " | " + ScheduleText(sch), clrWhite);
@@ -4192,6 +3828,8 @@ void UpdateDashboard()
 //+------------------------------------------------------------------+
 void OnTick()
 {
+   ApexHookTick();                            // APEX: terima & sahkan arahan (JANGAN buang)
+   if(ApexSafeStopActive()) pendingDir = 0;   // APEX SAFE_STOP: batal entri tertangguh EA (EA ini tiada pending order broker)
    DayRollover();
    WeekRollover();
    UpdateFlows();

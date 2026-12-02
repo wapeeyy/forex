@@ -1,20 +1,13 @@
-# EA patches — MENUNGGU KELULUSAN (belum di-apply)
+# EA patches — SUDAH DI-APPLY (diluluskan pemilik, 2026-12-02)
 
-`ea/WallStreet_SuperScalp_v1.6.mq5` belum diubah dari segi logik order/entri. Yang sudah diubah hanya
-header (Paatik Apex EA v1.6 - (c) Paatik Worldwide), copyright, dan default `UseWebPanel = false`,
-`UseTelegram = false`.
+Kedua-dua patch sudah di-apply pada `ea/WallStreet_SuperScalp_v1.6.mq5`. Fail patch disimpan sebagai rekod sahaja —
+**jangan apply semula**.
 
-| Patch | Isi | Kesan pada logik |
-|---|---|---|
-| `0001-apex-hook-entry-gate.patch` | `#include <Apex\ApexEaHook.mqh>`, `ApexHookInit` dalam OnInit, `ApexHookTick` dalam OnTick + OnTimer, gate `ApexEntriesAllowed` sebelum **satu-satunya** order baru (`trade.Buy/Sell` dalam `OpenScalpLayer` — L1 dan layer), SAFE_STOP kosongkan `pendingDir`, panel web lama tolak semua arahan bila `InpApexControl = true`, baris status APEX di dashboard | entri baru (L1 + layer) disekat bila PAUSE / SAFE_STOP / APEX senyap. Pengurusan basket, SL/TP, trailing, CloseAll had harian/mingguan/rollover **tidak berubah** |
-| `0002-remove-legacy-web-panel.patch` (atas 0001) | buang terus `/api/ea/sync`: WebSync, WebExec, WebOpen, WebClose, input kumpulan 15, event web, `webPaused` | jeda lama dari web (`webPaused`) tidak lagi menyekat entri — APEX sahaja yang mengawal |
+| Patch | Isi |
+|---|---|
+| `0001-apex-hook-entry-gate.patch` | `#include <Apex\ApexEaHook.mqh>`, `ApexHookInit` (OnInit), `ApexHookTick` (OnTick + OnTimer), gate `ApexEntriesAllowed` sebelum satu-satunya order baru (`trade.Buy/Sell` dalam `OpenScalpLayer`), SAFE_STOP kosongkan `pendingDir`, status APEX di dashboard |
+| `0002-remove-legacy-web-panel.patch` | buang `/api/ea/sync` (WebSync/WebExec/WebOpen/WebClose, input kumpulan 15, event web, `webPaused`) |
 
-EA ini tiada pending order broker (`pendingDir` ialah entri tertangguh dalaman), jadi SAFE_STOP hanya kosongkan itu.
-
-## Apply (selepas lulus)
-```bash
-git apply ea/patches/0001-apex-hook-entry-gate.patch
-git apply ea/patches/0002-remove-legacy-web-panel.patch   # pilihan
-```
-Kemudian salin `apex/bridge/mql5/ApexEaHook.mqh` ke `MQL5\Include\Apex\` dan compile di MetaEditor.
-Ujian statik `services/api/tests/test_ea_hook_static.py` apply kedua-dua patch pada salinan sementara dan semak setiap order dijaga.
+Selepas apply: semakan GlobalVariable lama `WSS_<login>_WEB_PAUSE` juga dibuang; OnInit memadam GV itu sekali
+(tiada sisa). Pengurusan basket, SL/TP, trailing, CloseAll had harian/mingguan **tidak berubah** (diuji:
+`services/api/tests/test_ea_hook_static.py::test_ea_protective_management_identical_to_pre_patch`).
