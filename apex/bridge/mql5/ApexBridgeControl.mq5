@@ -21,8 +21,10 @@ input string InpChartSymbols = "";      // INDICATOR: symbols to send candles fo
 input bool   InpEnableCommands = false; // Process APEX commands (off by default)
 input bool   InpSyncRiskLimits = true;  // Copy APEX risk ceilings into the terminal for the EA hook
 input int    InpEaAckTimeoutSec = 30;  // Wait this long for the strategy EA to apply a command (then FAILED ea_no_ack)
+input bool   InpEnableTrading = false; // MANUAL: execute orders requested in APEX (market open, close, SL/TP). OFF by default.
+input int    InpMaxDeviationPts = 30;  // MANUAL: max slippage in points for market orders
 
-#define APEX_BRIDGE_VERSION "ctl-1.1"
+#define APEX_BRIDGE_VERSION "ctl-1.2"
 #include "ApexBridgeCommon.mqh"
 #include "ApexCommands.mqh"
 

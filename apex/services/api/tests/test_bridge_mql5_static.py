@@ -16,10 +16,30 @@ FORBIDDEN = ["OrderSend", "OrderSendAsync", "CTrade", "Trade.mqh", "PositionClos
              "OrderDelete", "CPositionInfo", "TRADE_ACTION_", "OrderCalcMargin"]
 
 
-def test_no_trading_functions_anywhere():
+def test_no_trading_functions_outside_the_manual_executor():
+    """Only ExecTrade in ApexCommands.mqh may trade (MANUAL, patch 0004 — owner-approved). Read-only bridge, common
+    telemetry and the EA hook stay trade-free."""
     for name, code in FILES.items():
+        body = code
+        if name == "ApexCommands.mqh":
+            body = code[:code.index("void ExecTrade")] + code[code.index("void ProcessCommands"):]
         for f in FORBIDDEN:
-            assert f not in code, (name, f)
+            if name == "ApexCommands.mqh" and f in ("CTrade", "Trade.mqh") and f in code[:code.index("void ExecTrade")]:
+                continue   # the include + RetcodeText(CTrade &t) helper sit just above ExecTrade
+            assert f not in body, (name, f)
+
+
+def test_manual_trading_gated_and_off_by_default():
+    assert "input bool   InpEnableTrading = false;" in CTL and "InpEnableTrading" not in RO
+    pc = CMDS[CMDS.index("void ProcessCommands"):]
+    gate = pc.index('if(!InpEnableTrading) { Ack(id, "FAILED", "", "trading_disabled"')
+    assert gate < pc.index("ExecTrade(") and pc.count("ExecTrade(") == 1
+    assert pc.index('GlobalVariableSet(g_cmdSeqGV, (double)g_lastCmdSeq);') < pc.index("ExecTrade(")   # seq persisted before acting
+    ex = CMDS[CMDS.index("void ExecTrade"):CMDS.index("void ProcessCommands")]
+    assert 'if(sl <= 0) { Ack(id, "FAILED", "", "sl_required"' in ex
+    assert 'Ack(id, "CONFIRMED", "order=" +' in ex and ex.count('"CONFIRMED"') == 3     # open, close, modify — all with order=
+    assert "t.SetExpertMagicNumber(APEX_MANUAL_MAGIC);" in CMDS and "#define APEX_MANUAL_MAGIC 888555" in CMDS
+    assert 'RISK_MAX_LOT' in ex
 
 
 def test_readonly_never_reports_ea_state_or_processes_commands():
@@ -63,8 +83,9 @@ def test_command_safety_order():
 
 
 def test_confirmed_only_after_ea_ack():
-    body = CMDS[CMDS.index("void CheckEaAcks"):CMDS.index("void ProcessCommands")]
-    assert body.count('"CONFIRMED"') == 1 and CMDS.count('"CONFIRMED"') == 1
+    body = CMDS[CMDS.index("void CheckEaAcks"):CMDS.index("string RetcodeText")]
+    assert body.count('"CONFIRMED"') == 1
+    assert CMDS.count('"CONFIRMED"') == 1 + CMDS[CMDS.index("void ExecTrade"):CMDS.index("void ProcessCommands")].count('"CONFIRMED"')
     i_match = body.index("if(ackSeq == g_waitSeq[i] && ackMode == g_waitMode[i])")
     assert i_match < body.index('"CONFIRMED"')
     assert '"ea_ack=" + IntegerToString(g_waitSeq[i])' in body

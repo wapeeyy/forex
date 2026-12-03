@@ -16,6 +16,7 @@ Pada terminal MT5 **akaun DEMO** yang sama:
 | EA | Input | Nilai |
 |---|---|---|
 | `ApexBridgeControl` (carta lain) | `InpEnableCommands` | **true** (tanpa ini EA tak terima arahan dan fail-safe sekat entri) |
+| `ApexBridgeControl` | `InpEnableTrading` | **false** (lalai). `true` hanya jika pemilik akaun mahu order MANUAL dari APEX dilaksanakan di terminal ini |
 | Paatik Apex EA v1.6 / EA dari template | `InpApexControl` | **true** |
 
 Juga: Tools → Options → Expert Advisors → *Allow WebRequest* untuk URL API APEX (bridge sahaja).

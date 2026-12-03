@@ -19,3 +19,8 @@ Selepas apply: semakan GlobalVariable lama `WSS_<login>_WEB_PAUSE` juga dibuang;
 - Bridge: `SyncLicences()` setiap 5 min → `GET /v1/agent/license`.
 - Flag server `ea_licensing` = **OFF** → server jawab `enforced=0` → hook tak sekat apa-apa. Tiada perubahan tingkah laku hari ini.
 Apply: `git apply ea/patches/0003-hook-ea-licence-gate.patch` (selepas lulus), compile, uji demo.
+
+## 0004 — APPLIED (diluluskan owner 2026-12-03)
+`0004-bridge-manual-orders.patch` — MANUAL: `ApexBridgeControl` laksana OPEN_MARKET / CLOSE_POSITION / MODIFY_SLTP
+hanya bila `InpEnableTrading=true` (lalai false). SL wajib, lot dihadkan (RISK_MAX_LOT), magic 888555, CONFIRMED hanya
+dengan keputusan broker (`order=<ticket>`). Kod EA strategi tidak diubah. Belum di-compile dalam MT5 sebenar.
