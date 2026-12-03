@@ -230,6 +230,31 @@ try {
   await shot(op, "p9-desktop-admin-billing", true);
   await op.goto(`${BASE}/app/dashboard`); await settle(op);
   await shot(op, "p5-desktop-dashboard");
+
+  // ---------- Hosted EA: password encrypted in the browser, worker decrypts, terminal RUNNING ----------
+  sql(`update execution_workers set status = 'DISABLED' where name <> 'e2e-${stamp}'`);
+  const hostAgent = () => execFileSync(PY, ["-m", "apex_agent.hosting", "--url", API, "--sim", "--ticks", "1", "--interval", "0", "--key-file", path.join(simDir, "worker_key.pem")],
+    { cwd: path.join(ROOT, "services/agent"), env: { ...process.env, APEX_WORKER_TOKEN: wtok }, encoding: "utf8" });
+  hostAgent();                                                   // publishes public key + heartbeat
+  const hctx = await browser.newContext(devices["iPhone 15 Pro"]);
+  const hp = await hctx.newPage();
+  await login(hp, cust, PW);
+  await hp.goto(`${BASE}/app/accounts`); await settle(hp);
+  await hp.getByRole("button", { name: "Host my MT5 on APEX" }).click();
+  await hp.locator("input[type=password]").fill("Broker-Pw-e2e-42");
+  await hp.getByRole("button", { name: /Encrypt & start hosting/ }).click();
+  await hp.locator("[data-hosting=PENDING]").waitFor();
+  check(sql("select count(*) from hosting_requests h where row_to_json(h)::text like '%Broker-Pw%'") === "0" &&
+        sql("select count(*) from audit_logs a where row_to_json(a)::text like '%Broker-Pw%'") === "0", "Hosting: only ciphertext stored, no plaintext anywhere in the DB");
+  const out = hostAgent();
+  check(/RUNNING/.test(out), "Hosting: worker decrypted locally and reported RUNNING");
+  await hp.reload(); await settle(hp);
+  check(await hp.locator("[data-hosting=RUNNING]").count() === 1 && sql("select count(*) from hosting_requests where credential_ciphertext is not null") === "0", "Hosting: 'Running on APEX', ciphertext erased");
+  await shot(hp, "hosting-iphone-running", true);
+  await hp.getByRole("button", { name: "Stop hosting" }).click(); await hp.locator("[data-hosting=STOP_REQUESTED]").waitFor();
+  hostAgent(); await hp.reload(); await settle(hp);
+  check(await hp.locator("[data-hosting=STOPPED]").count() === 1, "Hosting: stop removes the terminal");
+  await hctx.close();
   await octx.close();
 } catch (e) {
   for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: path.join(simDir, `fail-${Date.now()}.png`), fullPage: true }).catch(() => {});

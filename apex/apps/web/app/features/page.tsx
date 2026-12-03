@@ -11,7 +11,7 @@ const groups: Group[] = [
   { name: "MANUAL terminal", phase: 4, items: ["Buy / sell market orders", "Lot size, SL (required), TP", "Close & partial close", "Modify SL / TP", "Risk / reward display", "Broker-confirmed results"] },
   { name: "Risk engine", phase: 7, items: ["Risk per trade", "Max daily loss", "Max open positions", "Max drawdown", "Max lot & exposure", "Max EA instances", "Every change logged"] },
   { name: "Notifications", phase: 6, items: ["EA started · paused · stopped", "Position opened · closed", "SL / TP triggered", "Daily loss limit reached", "Broker / MT5 / worker disconnected", "Subscription expiring"] },
-  { name: "Security", phase: 10, items: ["Supabase Auth & RLS", "Role-based access", "Per-account worker tokens", "Rate limiting", "No broker passwords stored", "Admin two-factor (TOTP)", "Audit logs", "TLS everywhere"] },
+  { name: "Security", phase: 10, items: ["Supabase Auth & RLS", "Role-based access", "Per-account worker tokens", "Rate limiting", "Hosted logins encrypted on your device", "Admin two-factor (TOTP)", "Audit logs", "TLS everywhere"] },
 ];
 
 export default function FeaturesPage() {

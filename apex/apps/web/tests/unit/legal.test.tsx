@@ -52,7 +52,8 @@ describe("legal + public copy", () => {
   it("no stale Phase 2 copy; FAQ says broker passwords are never stored", () => {
     expect(JSON.stringify(faqs) + buildStatus.label).not.toMatch(/Phase 2/);
     const pw = faqs.find(([q]) => /broker password/i.test(q))![1];
-    expect(pw).toMatch(/^No\./);
+    expect(pw).toMatch(/^Not if you run MT5 yourself/);
+    expect(pw).toMatch(/encrypted in your browser/);
     expect(pw).not.toMatch(/encrypted at rest/);
     expect(buildStatus.liveTrading).toBe(false);
   });

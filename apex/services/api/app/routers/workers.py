@@ -65,6 +65,56 @@ class WorkerIn(_M):
     capacity_max: int = Field(ge=1, le=100)
 
 
+def _worker_hash(authorization: str | None) -> str:
+    if not authorization or not authorization.startswith("Worker apxw_"):
+        raise ApiError(401, "unauthorized", "Worker token required")
+    return hashlib.sha256(authorization[7:].strip().encode()).hexdigest()
+
+
+def _worker_fail(res: dict):
+    code = res.get("code", "rejected")
+    status, msg = {"invalid_token": (401, "Invalid worker token"), "worker_disabled": (403, "Worker disabled"),
+                   "not_found": (404, "Job not found for this worker"), "invalid_transition": (409, "Invalid job transition")}.get(code, (400, "Rejected"))
+    raise ApiError(status, code, msg)
+
+
+class KeyIn(_M):
+    public_key: str = Field(min_length=200, max_length=2000, pattern=r"^[A-Za-z0-9+/=]+$")   # SPKI DER, base64
+
+
+@router.post("/v1/worker/key")
+async def worker_key(body: KeyIn, authorization: str | None = Header(default=None)):
+    """Worker publishes its RSA public key (the private key never leaves the VPS)."""
+    res = await Rest.service().rpc("worker_set_public_key", {"_token_hash": _worker_hash(authorization), "_public_key": body.public_key})
+    if not res.get("ok"):
+        _worker_fail(res)
+    return {"data": {"ok": True}}
+
+
+@router.post("/v1/worker/jobs")
+async def worker_jobs(authorization: str | None = Header(default=None)):
+    """Claim hosting jobs for THIS worker: START (ciphertext + fresh bridge token) and STOP."""
+    res = await Rest.service().rpc("worker_claim_jobs", {"_token_hash": _worker_hash(authorization)})
+    if not res.get("ok"):
+        _worker_fail(res)
+    return {"data": res["jobs"]}
+
+
+class JobReport(_M):
+    status: Literal["RUNNING", "LOGIN_FAILED", "BROKER_UNSUPPORTED", "FAILED", "STOPPED"]
+    error_code: str | None = Field(default=None, pattern=r"^[a-z0-9_]{1,60}$")
+    message: str | None = Field(default=None, max_length=300)
+
+
+@router.post("/v1/worker/jobs/{job_id}/report")
+async def worker_report(job_id: UUID, body: JobReport, authorization: str | None = Header(default=None)):
+    res = await Rest.service().rpc("worker_report_job", {"_token_hash": _worker_hash(authorization), "_id": str(job_id),
+                                                         "_status": body.status, "_error_code": body.error_code, "_message": body.message})
+    if not res.get("ok"):
+        _worker_fail(res)
+    return {"data": res}
+
+
 @router.get("/api/v1/admin/workers")
 async def list_workers(user: CurrentUser = Depends(admin_only)):
     ws, _ = await user.db.select("execution_workers", {"select": "id,name,region,os,capacity_max,status,token_prefix,last_heartbeat_at,cpu_pct,ram_pct,disk_free_gb,agent_version", "order": "name"})

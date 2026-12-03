@@ -7,6 +7,7 @@ This file is the single checklist. Tick items with a date and initials.
 - [x] Legacy remote-trade path removed. The Cloudflare panel is archived (`archive/`, DO NOT DEPLOY). `/api/ea/sync` and the admin BUY/SELL/CLOSE routes return 410, `addCmd()` refuses everything, and there is no `wrangler.toml` or deploy script. The EA has no `WebSync`/`WebExec`/`UseWebPanel`/`WebKey`.
 - [x] CI guard (`test_repo_guards.py`) fails if these come back outside `archive/`: `/api/ea/sync`, `WebExec`, `WebSync`, `UseWebPanel`, `WebKey`, `WebURL`, `x-ea-key`, Telegram `getUpdates`, any wrangler config or deploy step, or an ungated `OrderSend`/`trade.*` entry.
 - [x] Deploy kit `apex/deploy/` (Docker + Caddy HTTPS + Supabase hosted): `vps-setup.sh`, `db.sh` (migrate/owner/beta/invite), `deploy.sh` (refuses live flag / placeholder values). Tested locally end-to-end. Steps: `apex/deploy/README.md`.
+- [x] INDICATOR live (candles from the terminal + price alerts), MANUAL (3 locks, SL required, broker-confirmed; bridge patch 0004 awaiting owner approval), Host on APEX (browser-encrypted credentials, worker-only decryption; Windows driver UNTESTED — `apex/deploy/HOSTING-WINDOWS.md`).
 - [x] Every EA under `ea/` (Paatik Apex EA v1.6 and the template) passes the guard:
   - hook included;
   - `ApexHookInit` in OnInit and `ApexHookTick` in OnTick and OnTimer, with a timer;
