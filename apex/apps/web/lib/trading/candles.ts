@@ -14,7 +14,7 @@ export async function loadCandleSeries(accountId: string, wantSymbol?: string, w
   const { data: syms } = await supabase.from("market_candles").select("symbol").eq("broker_account_id", accountId).eq("timeframe", "H4")
     .gte("t", new Date(Date.now() - 30 * 864e5).toISOString()).limit(2000);
   const symbols = [...new Set((syms ?? []).map((r) => r.symbol as string))].sort();
-  const symbol = symbols.includes((wantSymbol ?? "").toUpperCase()) ? (wantSymbol as string).toUpperCase() : (symbols[0] ?? null);
+  const symbol = symbols.find((s) => s === wantSymbol) ?? symbols.find((s) => s.toUpperCase() === (wantSymbol ?? "").toUpperCase()) ?? symbols[0] ?? null;
   if (!symbol) return { symbols, symbol: null, timeframe, candles: [], updatedAt: null };
   const { data } = await supabase.from("market_candles").select("t,o,h,l,c,received_at")
     .eq("broker_account_id", accountId).eq("symbol", symbol).eq("timeframe", timeframe).order("t", { ascending: false }).limit(200);

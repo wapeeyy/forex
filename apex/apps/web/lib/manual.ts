@@ -4,7 +4,7 @@ export const LOT_MIN = 0.01, LOT_STEP = 0.01, LOT_MAX = 100;
 
 export function validateTicket(t: Ticket, maxLot = LOT_MAX): Partial<Record<keyof Ticket, string>> {
   const e: Partial<Record<keyof Ticket, string>> = {};
-  if (!/^[A-Z0-9.]{3,15}$/.test(t.symbol)) e.symbol = "Choose a symbol";
+  if (!/^[A-Za-z0-9._#+-]{1,32}$/.test(t.symbol)) e.symbol = "Choose a symbol";
   if (t.side !== "BUY" && t.side !== "SELL") e.side = "Choose BUY or SELL";
   if (!Number.isFinite(t.lots) || t.lots < LOT_MIN) e.lots = `Minimum ${LOT_MIN} lots`;
   else if (t.lots > maxLot) e.lots = `Maximum ${maxLot} lots`;

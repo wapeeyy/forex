@@ -9,10 +9,10 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 export async function createAlertAction(_: FormState, fd: FormData): Promise<FormState> {
   await requireUser("/app/indicator");
-  const values = { account: str(fd, "account"), symbol: str(fd, "symbol").toUpperCase(), direction: str(fd, "direction"), price: str(fd, "price"), note: str(fd, "note") };
+  const values = { account: str(fd, "account"), symbol: str(fd, "symbol"), direction: str(fd, "direction"), price: str(fd, "price"), note: str(fd, "note") };
   const fieldErrors: Record<string, string> = {};
   if (!UUID.test(values.account)) return { error: "Choose a trading account first.", values };
-  if (!/^[A-Z0-9._#+-]{1,32}$/.test(values.symbol)) fieldErrors.symbol = "Enter a symbol, e.g. XAUUSD.";
+  if (!/^[A-Za-z0-9._#+-]{1,32}$/.test(values.symbol)) fieldErrors.symbol = "Enter a symbol, e.g. XAUUSD.";
   if (!["ABOVE", "BELOW"].includes(values.direction)) fieldErrors.direction = "Choose above or below.";
   const price = Number(values.price);
   if (!values.price || !Number.isFinite(price) || price <= 0 || price > 1e9) fieldErrors.price = "Enter a price greater than 0.";

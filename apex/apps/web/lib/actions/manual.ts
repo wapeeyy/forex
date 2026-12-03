@@ -44,7 +44,7 @@ export async function tradeAction(_: TradeState, fd: FormData): Promise<TradeSta
   if (!KEY.test(key)) return { error: "Missing request key — reload the page." };
   let params: Record<string, unknown>;
   if (type === "OPEN_MARKET") {
-    params = { symbol: str(fd, "symbol").toUpperCase(), side: str(fd, "side"), volume: num(str(fd, "volume")), sl: num(str(fd, "sl")), tp: str(fd, "tp") ? num(str(fd, "tp")) : 0 };
+    params = { symbol: str(fd, "symbol"), side: str(fd, "side"), volume: num(str(fd, "volume")), sl: num(str(fd, "sl")), tp: str(fd, "tp") ? num(str(fd, "tp")) : 0 };
     if (!Number.isFinite(params.sl as number) || (params.sl as number) <= 0) return { error: "A stop loss is required." };
   } else if (type === "CLOSE_POSITION") {
     params = { ticket: str(fd, "ticket"), volume: str(fd, "volume") ? num(str(fd, "volume")) : 0 };

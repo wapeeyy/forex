@@ -54,9 +54,10 @@ def test_account_must_opt_in_with_typed_phrase(db, make_user, flag_on):
 
 def test_open_market_queued_with_validated_params(db, make_user, flag_on):
     a, acc, _ = setup(db, make_user)
-    c = trade(db, a["id"], acc, params={**OPEN, "symbol": "xauusd", "extra": "ignored"})
+    c = trade(db, a["id"], acc, params={**OPEN, "symbol": "XAUUSD.sc", "extra": "ignored"})
     assert c["type"] == "OPEN_MARKET" and c["status"] == "PENDING"
-    assert c["params"] == {"symbol": "XAUUSD", "side": "BUY", "volume": 0.01, "sl": 2600, "tp": 2700}
+    # broker symbols are case-sensitive (Vantage cent "XAUUSD.sc") — kept exactly as sent
+    assert c["params"] == {"symbol": "XAUUSD.sc", "side": "BUY", "volume": 0.01, "sl": 2600, "tp": 2700}
 
 
 @pytest.mark.parametrize("bad,msg", [

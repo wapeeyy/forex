@@ -62,7 +62,7 @@ def test_price_alert_fires_once_and_notifies(db, make_user):
     a, b = make_user(), make_user()
     acc = acct(db, a["id"]); tok = token(db, a["id"], acc)
     with as_user(db, a["id"]) as cur:
-        cur.execute("select price_alerts_create(%s,'xauusd','ABOVE',2010,'breakout')::text", (acc,)); above = cur.fetchone()[0]
+        cur.execute("select price_alerts_create(%s,'XAUUSD','ABOVE',2010,'breakout')::text", (acc,)); above = cur.fetchone()[0]
         cur.execute("select price_alerts_create(%s,'XAUUSD','BELOW',1990)::text", (acc,)); below = cur.fetchone()[0]
     with as_user(db, b["id"]) as cur:                                      # cannot target someone else's account
         with pytest.raises(errors.InsufficientPrivilege):
@@ -93,3 +93,14 @@ def test_alert_limit_and_customer_can_only_disable(db, make_user):
     with as_user(db, a["id"]) as cur:
         with pytest.raises(errors.InsufficientPrivilege):
             cur.execute("update price_alerts set price = 9")
+
+
+def test_symbol_case_preserved_for_candles_and_alerts(db, make_user):
+    """Regression: 'XAUUSD.sc' must not become 'XAUUSD.SC' (the broker rejects it)."""
+    a = make_user(); acc = acct(db, a["id"]); tok = token(db, a["id"], acc)
+    with as_user(db, a["id"]) as cur:
+        cur.execute("select price_alerts_create(%s,'XAUUSD.sc','ABOVE',2010)", (acc,))
+    ingest_candles(db, tok, symbol="XAUUSD.sc", rows=bars(base=2009.0))
+    with as_user(db, a["id"]) as cur:
+        cur.execute("select distinct symbol from market_candles where broker_account_id = %s", (acc,)); assert cur.fetchall() == [("XAUUSD.sc",)]
+        cur.execute("select symbol, active from price_alerts where broker_account_id = %s", (acc,)); assert cur.fetchall() == [("XAUUSD.sc", False)]
